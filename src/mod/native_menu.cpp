@@ -293,7 +293,10 @@ struct Words {
 Words words(IDirect3DDevice9* dev, const std::string& text, bool plain) {
   Words w;
   if (text.empty()) return w;
-  w.plain = plain || ascii(text);  // (the game's letters have no Latin)
+  // English labels use the same layout as the Russian ones. Numbers, codes
+  // and explicit plain text (names, hints) keep the game's plain font.
+  w.plain = plain || (ascii(text) &&
+                      (!game_text::english() || text.find_first_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ") == std::string::npos));
   w.t = texture(dev, (w.plain ? "pln:" : "txt:") + text);
   return w;
 }

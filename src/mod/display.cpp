@@ -381,7 +381,7 @@ namespace {
 // one's every frame).
 bool goes_on_by_itself() {
   static bool menu_seen = false;
-  menu_seen = menu_seen || main_menu::on_screen();
+  menu_seen = menu_seen || (g_cfg.video_only ? g_bb_w != 0 : main_menu::on_screen());
   return g_cfg.background_run || !menu_seen || lockstep::net_active();
 }
 

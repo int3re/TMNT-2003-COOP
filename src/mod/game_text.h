@@ -12,8 +12,15 @@
 
 namespace game_text {
 
-// Reads the dictionaries and cuts the letters (a few hundred ms; any thread,
-// once). False when TMNT.DAT is missing or not the Russian version.
+// Choose the language before starting any menu workers. The game's own
+// texture and key-table layouts depend on the data, even with an override.
+void configure(const std::string& language);
+bool english();
+bool russian_keys();
+bool russian_labels();
+inline const char* tr(const char* ru, const char* en) { return english() ? en : ru; }
+
+// Reads the dictionaries and prepares the lettering (any thread, once).
 bool load();
 bool ready();
 
@@ -27,10 +34,10 @@ struct Bitmap {
 // submenu's (1 ИГРОК, 2 ИГРОКА, КЕЙСИ, СПЛИНТЕР: cap height 39; it has no Ч or
 // Ы, these are made of its Н and Р). The main menu's Ь is made of its Ы.
 enum class Style { Options, MainMenu, Story };
-// Composes UTF-8 text (upper case Russian, digits 1-2, space) in that style,
+// Composes UTF-8 text in that style. English and missing glyphs use a
+// Unicode system font. With the original Russian lettering, place
 // the first letter's body `margin` texels from the left (a slanted top reaches
-// further left: 16 keeps a Т or Ч whole). False if a letter is missing (the
-// main menu's labels have fewer letters: А-Я but Й Л Ф Ц Ч Ш Щ Ъ Э).
+// further left: 16 keeps a Т or Ч whole).
 bool compose(const std::string& utf8, Bitmap& out, int margin = 4, Style style = Style::Options);
 
 // Letters the game's labels provide (for wording new items).
@@ -54,6 +61,7 @@ int white_rows(const char* name);
 
 // Pictures of any dictionary in TMNT.DAT (e.g. "chrsel_sl_pc.txd"), read and
 // decoded now, not kept; all or nothing. Any thread.
-bool pictures_in(const char* dictionary, const std::vector<std::string>& names, std::vector<Bitmap>& out);
+bool pictures_in(const char* dictionary, const std::vector<std::string>& names, std::vector<Bitmap>& out,
+                 uint32_t* dictionary_id = nullptr);
 
 }  // namespace game_text

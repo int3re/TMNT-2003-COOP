@@ -24,6 +24,8 @@
 
 namespace lockstep {
 
+// Check the layout before ANY hooks are installed on an unfamiliar executable.
+bool compatible_layout();
 void install(const Config& cfg);  // InitializeASI, before the game's WinMain
 void on_keyboard(uint8_t* keys);  // the game's keyboard poll: once a frame (game thread)
 

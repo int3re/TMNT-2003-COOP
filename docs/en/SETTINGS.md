@@ -104,6 +104,7 @@ The file is in UTF-8 encoding. A comment follows `;`. Default values are in bold
 
 | Key | Values | What it does |
 |---|---|---|
+| `video_only` | **`0`**, `1` | `1` enables [graphics only](TROUBLESHOOTING.md#graphics-only). An incompatible game layout also triggers this mode at `0` |
 | `players` | **`2`**, `3`, `4` | how many play the story on one PC. The choice in the РЕЖИМ СЮЖЕТА (Story mode) menu overrides this line |
 | `revive` | **`1`**, `0` | team rules: a fallen turtle is stunned and can be revived; `0` — as in the game (hearts, death) |
 | `revive_button` | **`shuriken_change`**, `dash`, `juggle`, `special`, `shuriken`, `jump`, `attack`, `strong` | the button that revives a teammate |
@@ -168,7 +169,8 @@ Mouse buttons are easier to assign in the game (see ["Controls"](CONTROLS.md#mou
 | Key | Values | What it does |
 |---|---|---|
 | `nametags` | **`1`**, `0` | players' names above the turtles in a network game |
-| `menu_label` | text | the label of the item in the main menu; empty — СЕТЕВАЯ ИГРА (Network game) |
+| `language` | **`auto`**, `en`, `ru` | language of the mod's additions to the game menus. `auto` uses Russian for recognised Russian data in `TMNT.DAT` and English otherwise |
+| `menu_label` | text | main menu label. Defaults to NETWORK or СЕТЕВАЯ ИГРА |
 | `debug_window` | **`0`**, `1` | F2 opens the mod's service window on top of the game |
 
 ### `[log]` — log

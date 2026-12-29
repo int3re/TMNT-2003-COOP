@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "common/log.h"
+#include "mod/game_text.h"
 #include "mod/ambient.h"
 #include "mod/audio.h"
 #include "mod/binds.h"
@@ -21,6 +22,8 @@
 namespace mod_pages {
 namespace {
 
+using game_text::tr;
+
 Config g_cfg;    // the values as they are now
 Config g_start;  // as the game started: some only change at a start
 std::wstring g_ini;
@@ -35,12 +38,12 @@ void save(const char* section, const char* key, const std::string& value) {
 // A setting that only changes at the next start: a notice when it differs
 // from how the game started.
 void restart_notice(bool differs) {
-  if (differs) native_menu::notify("НУЖЕН ПЕРЕЗАПУСК ИГРЫ");
+  if (differs) native_menu::notify(tr("НУЖЕН ПЕРЕЗАПУСК ИГРЫ", "RESTART THE GAME"));
 }
 
 // Words only from letters the game's labels have (no Х Щ Ъ Э), numbers in
 // its plain font.
-const std::vector<std::string> kOffOn = {"ВЫК", "ВКЛ"};
+std::vector<std::string> off_on() { return {tr("ВЫК", "OFF"), tr("ВКЛ", "ON")}; }
 
 // The place of the value nearest to v among n.
 int nearest(const int* values, int n, int v) {
@@ -74,7 +77,7 @@ void install(const Config& cfg) {
 std::vector<native_menu::Row> other_rows() {
   std::vector<native_menu::Row> rows;
   rows.push_back(choice(
-      "ВЫБОР ЗА ИГРОКА 2", kOffOn, [] { return g_cfg.p2_autopick ? 1 : 0; },
+      tr("ВЫБОР ЗА ИГРОКА 2", "P2 AUTO PICK"), off_on(), [] { return g_cfg.p2_autopick ? 1 : 0; },
       [](int v) {
         g_cfg.p2_autopick = v == 1;
         csel::set_autopick(g_cfg.p2_autopick, g_cfg.p2_autopick_delay_ms, g_cfg.p2_character);
@@ -82,7 +85,8 @@ std::vector<native_menu::Row> other_rows() {
       },
       1));
   rows.push_back(choice(
-      "ГЕРОЙ ИГРОКА 2", {"НАУГАД", "ПЕРВЫЙ СВОБОДНЫЙ"}, [] { return g_cfg.p2_character == -2 ? 1 : 0; },
+      tr("ГЕРОЙ ИГРОКА 2", "P2 CHARACTER"), {tr("НАУГАД", "RANDOM"), tr("ПЕРВЫЙ СВОБОДНЫЙ", "FIRST FREE")},
+      [] { return g_cfg.p2_character == -2 ? 1 : 0; },
       [](int v) {
         g_cfg.p2_character = v ? -2 : -1;
         csel::set_autopick(g_cfg.p2_autopick, g_cfg.p2_autopick_delay_ms, g_cfg.p2_character);
@@ -90,7 +94,7 @@ std::vector<native_menu::Row> other_rows() {
       },
       0));
   rows.push_back(choice(
-      "ИГРОК 2 ПО СЕТИ", kOffOn, [] { return g_cfg.p2_lock ? 1 : 0; },
+      tr("ИГРОК 2 ПО СЕТИ", "LOCK REMOTE P2"), off_on(), [] { return g_cfg.p2_lock ? 1 : 0; },
       [](int v) {
         g_cfg.p2_lock = v == 1;
         set_p2_lock(g_cfg.p2_lock);
@@ -101,7 +105,8 @@ std::vector<native_menu::Row> other_rows() {
   // turtle (СВОЯ), or with the game's one camera for all (КАК В ИГРЕ). Only
   // what this PC shows: friends may each have their own choice.
   rows.push_back(choice(
-      "КАМЕРА ПО СЕТИ", {"КАК В ИГРЕ", "СВОЯ"}, [] { return g_cfg.own_camera ? 1 : 0; },
+      tr("КАМЕРА ПО СЕТИ", "ONLINE CAMERA"), {tr("КАК В ИГРЕ", "DEFAULT"), tr("СВОЯ", "PERSONAL")},
+      [] { return g_cfg.own_camera ? 1 : 0; },
       [](int v) {
         g_cfg.own_camera = v == 1;
         own_camera::set_enabled(g_cfg.own_camera);
@@ -118,7 +123,7 @@ std::vector<native_menu::Row> sound_rows() {
   // РОЛИКИ: a slider like МУЗЫКА; until it is moved the movies follow the
   // music (and the knob shows the music's level). ПО УМОЛЧАНИЮ: follow again.
   native_menu::Row movies;
-  movies.label = "РОЛИКИ";
+  movies.label = tr("РОЛИКИ", "MOVIES");
   movies.slider = 5;
   movies.get = [] { return audio::movie_level(); };
   movies.raw = [] { return audio::movie_level_follows() ? -1 : audio::movie_level(); };
@@ -129,7 +134,8 @@ std::vector<native_menu::Row> sound_rows() {
   movies.default_value = -1;
   rows.push_back(movies);
   rows.push_back(choice(
-      "ЗАСТАВКА", {"ПОКАЗЫВАТЬ", "ПРОПУСКАТЬ"}, [] { return g_cfg.intro_skip ? 1 : 0; },
+      tr("ЗАСТАВКА", "INTRO"), {tr("ПОКАЗЫВАТЬ", "PLAY"), tr("ПРОПУСКАТЬ", "SKIP")},
+      [] { return g_cfg.intro_skip ? 1 : 0; },
       [](int v) {
         g_cfg.intro_skip = v == 1;
         save("audio", "intro", v ? "skip" : "play");
@@ -148,8 +154,11 @@ void resolution_chosen(int w, int h) {
 std::vector<native_menu::Row> graphics_rows() {
   std::vector<native_menu::Row> rows;
   rows.push_back(choice(
-      "ОКНО ИГРЫ", {"ПОЛНЫЙ", "БЕЗ РАМКИ", "В ОКНЕ"},
-      [] { return g_cfg.display == "borderless" ? 1 : g_cfg.display == "windowed" ? 2 : 0; },
+      tr("ОКНО ИГРЫ", "DISPLAY MODE"),
+      {tr("ПОЛНЫЙ", "FULLSCREEN"), tr("БЕЗ РАМКИ", "BORDERLESS"), tr("В ОКНЕ", "WINDOWED")},
+      [] { return g_cfg.display == "borderless" ? 1
+                  : g_cfg.display == "windowed" ? 2
+                                                : 0; },
       [](int v) {
         static const char* kNames[] = {"fullscreen", "borderless", "windowed"};
         g_cfg.display = kNames[v];
@@ -157,7 +166,7 @@ std::vector<native_menu::Row> graphics_rows() {
         if (!display::switch_mode(v)) restart_notice(true);
       }));
   rows.push_back(choice(
-      "ШИРОКИЙ ФОРМАТ", kOffOn, [] { return g_cfg.widescreen ? 1 : 0; },
+      tr("ШИРОКИЙ ФОРМАТ", "WIDESCREEN"), off_on(), [] { return g_cfg.widescreen ? 1 : 0; },
       [](int v) {
         g_cfg.widescreen = v == 1;
         save("video", "widescreen", v ? "1" : "0");
@@ -166,7 +175,9 @@ std::vector<native_menu::Row> graphics_rows() {
   // The 4:3 pictures (menus, movies) and the HUD on a wide screen, in one row:
   // the side bars blurred or dark, or the pictures stretched, or all of it.
   rows.push_back(choice(
-      "ПО БОКАМ", {"РАЗМЫТО", "ТЕМНО", "РАСТЯНУТЬ ФОН", "РАСТЯНУТЬ ВСЕ"},
+      tr("ПО БОКАМ", "SIDE BARS"),
+      {tr("РАЗМЫТО", "BLUR"), tr("ТЕМНО", "BLACK"), tr("РАСТЯНУТЬ ФОН", "FILL BACKGROUND"),
+       tr("РАСТЯНУТЬ ВСЕ", "STRETCH ALL")},
       [] {
         if (!g_cfg.fullscreen_pillarbox) return g_cfg.hud_center ? 2 : 3;
         return g_cfg.side_bars_blur ? 0 : 1;
@@ -186,7 +197,8 @@ std::vector<native_menu::Row> graphics_rows() {
   // reckoning of the screen stays, so friends' games stay in step).
   static const int kFov[] = {100, 110, 120, 130, 140, 150};
   rows.push_back(choice(
-      "ОБЗОР", {"КАК В ИГРЕ", "110%", "120%", "130%", "140%", "150%"}, [] { return nearest(kFov, 6, g_cfg.fov); },
+      tr("ОБЗОР", "FIELD OF VIEW"), {tr("КАК В ИГРЕ", "DEFAULT"), "110%", "120%", "130%", "140%", "150%"},
+      [] { return nearest(kFov, 6, g_cfg.fov); },
       [](int v) {
         g_cfg.fov = kFov[v];
         widescreen::set_fov(g_cfg.fov);
@@ -195,7 +207,8 @@ std::vector<native_menu::Row> graphics_rows() {
   // ПАНЕЛИ: the panels at the top (life, score, the hearts) smaller.
   static const int kHud[] = {100, 90, 80, 70, 60, 50};
   rows.push_back(choice(
-      "ПАНЕЛИ", {"КАК В ИГРЕ", "90%", "80%", "70%", "60%", "50%"}, [] { return nearest(kHud, 6, g_cfg.hud_size); },
+      tr("ПАНЕЛИ", "HUD SIZE"), {tr("КАК В ИГРЕ", "DEFAULT"), "90%", "80%", "70%", "60%", "50%"},
+      [] { return nearest(kHud, 6, g_cfg.hud_size); },
       [](int v) {
         g_cfg.hud_size = kHud[v];
         four_hud::set_size(g_cfg.hud_size);
@@ -208,8 +221,10 @@ std::vector<native_menu::Row> graphics_rows() {
   };
   static const Quality kQuality[] = {{0, 0}, {4, 16}, {8, 16}};
   rows.push_back(choice(
-      "КАЧЕСТВО", {"КАК В ИГРЕ", "ВЫСОКОЕ", "МАКСИМУМ"},
-      [] { return g_cfg.msaa == 0 && g_cfg.anisotropy == 0 ? 0 : g_cfg.msaa >= 8 ? 2 : 1; },
+      tr("КАЧЕСТВО", "QUALITY"), {tr("КАК В ИГРЕ", "DEFAULT"), tr("ВЫСОКОЕ", "HIGH"), tr("МАКСИМУМ", "MAXIMUM")},
+      [] { return g_cfg.msaa == 0 && g_cfg.anisotropy == 0 ? 0
+                  : g_cfg.msaa >= 8                        ? 2
+                                                           : 1; },
       [](int v) {
         g_cfg.msaa = kQuality[v].msaa;
         g_cfg.anisotropy = kQuality[v].aniso;
@@ -220,13 +235,14 @@ std::vector<native_menu::Row> graphics_rows() {
         if (now < 0)
           restart_notice(true);
         else if (now > 0)
-          native_menu::notify("СГЛАЖИВАНИЕ", std::to_string(now) + "X");
+          native_menu::notify(tr("СГЛАЖИВАНИЕ", "ANTI-ALIASING"), std::to_string(now) + "X");
         else
-          native_menu::notify(g_cfg.msaa ? "СГЛАЖИВАНИЕ НЕДОСТУПНО" : "СГЛАЖИВАНИЕ ВЫКЛЮЧЕНО");
+          native_menu::notify(g_cfg.msaa ? tr("СГЛАЖИВАНИЕ НЕДОСТУПНО", "ANTI-ALIASING UNAVAILABLE")
+                                         : tr("СГЛАЖИВАНИЕ ВЫКЛЮЧЕНО", "ANTI-ALIASING OFF"));
       }));
   static const int kFps[] = {0, 30, 60, 120, 144};
   rows.push_back(choice(
-      "ЛИМИТ КАДРОВ", {"НЕТ", "30", "60", "120", "144"},
+      tr("ЛИМИТ КАДРОВ", "FPS LIMIT"), {tr("НЕТ", "NONE"), "30", "60", "120", "144"},
       [] {
         for (int i = 0; i < 5; ++i)
           if (kFps[i] == g_cfg.fps_limit) return i;
@@ -238,7 +254,7 @@ std::vector<native_menu::Row> graphics_rows() {
         save("video", "fps_limit", std::to_string(kFps[v]));
       }));
   rows.push_back(choice(
-      "ИГРА В ФОНЕ", kOffOn, [] { return g_cfg.background_run ? 1 : 0; },
+      tr("ИГРА В ФОНЕ", "RUN IN BACKGROUND"), off_on(), [] { return g_cfg.background_run ? 1 : 0; },
       [](int v) {
         g_cfg.background_run = v == 1;
         display::set_background_run(g_cfg.background_run);
@@ -289,19 +305,21 @@ std::vector<native_menu::Row> controls_rows() {
   // (WASD and the arrows), or СВОЯ, the keys set in the game's key table. СВОЯ
   // is kept when a preset replaces it (custom_keys_1/2), and comes back.
   std::vector<native_menu::Row> rows;
-  rows.push_back(choice("РАСКЛАДКА", {"КАК В ИГРЕ", "ДВА ИГРОКА", "СВОЯ"}, &layout_now, [](int v) {
-    int now = layout_now();
-    if (v == now) return;
-    if (v == 2 && !g_cfg.custom_keys) v = now == 0 ? 1 : 0;  // (nothing of one's own yet)
-    if (now == 2) keep_custom();
-    if (v == 2) {
-      for (int p = 0; p < 2; ++p) binds::set_keys(p, g_cfg.custom_key[p]);
-      LOGI("settings: keyboard layout of one's own");
-      return;
-    }
-    binds::apply_preset(v == 1 ? binds::Preset::TwoOnOneKeyboard : binds::Preset::Original);
-    LOGI("settings: keyboard layout %s", v == 1 ? "two players" : "the game's");
-  }));
+  rows.push_back(choice(tr("РАСКЛАДКА", "KEY LAYOUT"),
+                        {tr("КАК В ИГРЕ", "DEFAULT"), tr("ДВА ИГРОКА", "TWO PLAYERS"), tr("СВОЯ", "CUSTOM")},
+                        &layout_now, [](int v) {
+                          int now = layout_now();
+                          if (v == now) return;
+                          if (v == 2 && !g_cfg.custom_keys) v = now == 0 ? 1 : 0;  // (nothing of one's own yet)
+                          if (now == 2) keep_custom();
+                          if (v == 2) {
+                            for (int p = 0; p < 2; ++p) binds::set_keys(p, g_cfg.custom_key[p]);
+                            LOGI("settings: keyboard layout of one's own");
+                            return;
+                          }
+                          binds::apply_preset(v == 1 ? binds::Preset::TwoOnOneKeyboard : binds::Preset::Original);
+                          LOGI("settings: keyboard layout %s", v == 1 ? "two players" : "the game's");
+                        }));
   return rows;
 }
 

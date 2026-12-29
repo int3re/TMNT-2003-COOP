@@ -182,6 +182,7 @@ bool is_p2_gamepad(const void* device) {
 }
 
 int pad_count() { return g_dev_count ? std::max(0, (int)*g_dev_count) : 0; }
+bool pad_count_available() { return g_dev_count != nullptr; }
 
 int pad_of(int player) { return g_pad_index && (player == 0 || player == 1) ? g_pad_index[player] : -1; }
 

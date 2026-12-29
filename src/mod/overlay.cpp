@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "common/log.h"
+#include "mod/game_text.h"
 #include "common/net.h"
 #include "common/screenshot.h"
 #include "mod/quality.h"
@@ -36,6 +37,7 @@
 #include "mod/net_host.h"
 #include "mod/net_peer.h"
 #include "mod/patch.h"
+#include "mod/shared_state.h"
 #include "mod/ui.h"
 #include "mod/widescreen.h"
 
@@ -44,6 +46,8 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg
 
 namespace overlay {
 namespace {
+
+using game_text::tr;
 
 using Direct3DCreate9_t = IDirect3D9*(WINAPI*)(UINT);
 using CreateDevice_t = HRESULT(STDMETHODCALLTYPE*)(IDirect3D9*, UINT, D3DDEVTYPE, HWND, DWORD,
@@ -124,26 +128,74 @@ void capture(IDirect3DDevice9* dev) {
   std::thread([px = std::move(px), w, h, path] {
     if (shot::save_png(path, px, w, h)) {
       LOGI("screenshot saved: %ls", path.c_str());
-      native_menu::notify("СКРИНШОТ", "SCREENSHOTS");
+      native_menu::notify(tr("СКРИНШОТ", "SCREENSHOT"), "SCREENSHOTS");
     } else {
       LOGW("screenshot: PNG encoding failed for %ls", path.c_str());
     }
   }).detach();
 }
 
-// [debug] shots: frame captures a set time after a screen first shows.
 Config g_cfg;
+
+// RenderWare only offers desktop modes even for a windowed back buffer.
+// On a 1080p monitor an explicit 3840x2160 then silently becomes 640x480.
+// Append the requested render size to this D3D object's list, without ever
+// switching the monitor to an unlisted mode. Keep all existing indices.
+using ModeCount = UINT(STDMETHODCALLTYPE*)(IDirect3D9*, UINT, D3DFORMAT);
+using EnumModes = HRESULT(STDMETHODCALLTYPE*)(IDirect3D9*, UINT, D3DFORMAT, UINT, D3DDISPLAYMODE*);
+ModeCount oModeCount = nullptr;
+EnumModes oEnumModes = nullptr;
+IDirect3D9* g_extra_device = nullptr;
+D3DDISPLAYMODE g_extra{};
+
+bool extra_mode(IDirect3D9* d3d, UINT adapter, D3DFORMAT fmt) {
+  return d3d == g_extra_device && adapter == D3DADAPTER_DEFAULT && fmt == g_extra.Format;
+}
+
+UINT STDMETHODCALLTYPE mode_count(IDirect3D9* d3d, UINT adapter, D3DFORMAT fmt) {
+  return oModeCount(d3d, adapter, fmt) + (extra_mode(d3d, adapter, fmt) ? 1 : 0);
+}
+
+HRESULT STDMETHODCALLTYPE enum_modes(IDirect3D9* d3d, UINT adapter, D3DFORMAT fmt, UINT index, D3DDISPLAYMODE* mode) {
+  if (mode && extra_mode(d3d, adapter, fmt) && index == oModeCount(d3d, adapter, fmt)) {
+    *mode = g_extra;
+    return D3D_OK;
+  }
+  return oEnumModes(d3d, adapter, fmt, index, mode);
+}
+
+void add_window_size(IDirect3D9* d3d, void** vt) {
+  if (!g_cfg.video_only || !g_cfg.widescreen || !display::windowed_device() || g_cfg.res_mode != 2 ||
+      g_cfg.res_w > 3840 || g_cfg.res_h > 2160) return;
+  constexpr auto fmt = D3DFMT_X8R8G8B8;
+  UINT count = d3d->GetAdapterModeCount(D3DADAPTER_DEFAULT, fmt);
+  if (!count) return;
+  const UINT w = g_cfg.res_w, h = g_cfg.res_h;
+  for (UINT i = 0; i < count; ++i) {
+    D3DDISPLAYMODE mode{};
+    if (SUCCEEDED(d3d->EnumAdapterModes(D3DADAPTER_DEFAULT, fmt, i, &mode)) && mode.Width == w && mode.Height == h)
+      return;
+  }
+  if (!patch::hook("EnumAdapterModes", (uintptr_t)vt[7], (void*)&enum_modes, (void**)&oEnumModes) ||
+      !patch::hook("GetAdapterModeCount", (uintptr_t)vt[6], (void*)&mode_count, (void**)&oModeCount)) return;
+  g_extra = {w, h, 60, fmt};
+  g_extra_device = d3d;
+  LOGI("video only: added %ux%u for windowed rendering", w, h);
+}
+
+// [debug] shots: frame captures a set time after a screen first shows.
 void debug_shots(IDirect3DDevice9* dev) {
   static std::vector<bool> done;
   static uint32_t menu_at = 0, csel_at = 0, start_at = 0;
   if (g_cfg.debug_shots.empty()) return;
   uint32_t now = net::now_ms();
-  if (!menu_at && main_menu::on_screen()) menu_at = now;
-  if (!csel_at && csel::on_screen()) csel_at = now;
+  if (!g_cfg.video_only && !menu_at && main_menu::on_screen()) menu_at = now;
+  if (!g_cfg.video_only && !csel_at && csel::on_screen()) csel_at = now;
   if (!start_at) start_at = now;  // the first frame
   done.resize(g_cfg.debug_shots.size());
   for (size_t i = 0; i < done.size(); ++i) {
     const auto& s = g_cfg.debug_shots[i];
+    if (g_cfg.video_only && s.first != "start") continue;
     bool page = s.first.compare(0, 4, "page") == 0;
     bool preset = s.first.compare(0, 7, "preset_") == 0 || s.first.compare(0, 6, "press_") == 0;
     bool cpress = s.first.compare(0, 7, "cpress_") == 0;  // a key press timed from the character select
@@ -290,7 +342,14 @@ void render(IDirect3DDevice9* dev) {
   ImGui::NewFrame();
   ImGui::GetIO().MouseDrawCursor = ui::wants_input();  // the game hides the OS cursor
   static bool menu_seen = false;  // the game has loaded its save by then
-  menu_seen = menu_seen || main_menu::on_screen();
+  if (!menu_seen && main_menu::on_screen()) {
+    menu_seen = true;
+    if (binds::pad_count_available()) {
+      int pads = binds::pad_count();
+      LOGI("controls: %d gamepad(s) visible to the game%s", pads,
+           pads ? "" : ". If Windows sees your pad, disable Steam Input for this game and restart");
+    }
+  }
   if (menu_seen) autosave::poll();
   ui::frame();
   ImGui::EndFrame();
@@ -374,9 +433,9 @@ bool cover_frame(IDirect3DDevice9* dev) {
   if (FAILED(dev->Clear(0, nullptr, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER, D3DCOLOR_XRGB(0, 0, 0), 1.0f, 0)))
     dev->Clear(0, nullptr, D3DCLEAR_TARGET, D3DCOLOR_XRGB(0, 0, 0), 1.0f, 0);
   native_menu::Prompt p;
-  p.title = "ПОДКЛЮЧЕНИЕ К ИГРЕ";
+  p.title = tr("ПОДКЛЮЧЕНИЕ К ИГРЕ", "JOINING GAME");
   p.value = std::to_string(std::max(0, lockstep::catchup_percent())) + " %";
-  p.hint = "ДОГОНЯЕМ ОСТАЛЬНЫХ ИГРОКОВ";
+  p.hint = tr("ДОГОНЯЕМ ОСТАЛЬНЫХ ИГРОКОВ", "CATCHING UP WITH OTHER PLAYERS");
   p.rgb = 0x80FF80;
   p.arrows = false;
   p.alone = true;
@@ -386,7 +445,7 @@ bool cover_frame(IDirect3DDevice9* dev) {
 
 HRESULT STDMETHODCALLTYPE hkPresent(IDirect3DDevice9* dev, const RECT* src, const RECT* dst,
                                     HWND wnd, const RGNDATA* dirty) {
-  if (dev == g_device && cover_frame(dev)) {  // coming into a game: every tenth frame shown, no wait for the screen
+  if (dev == g_device && !g_cfg.video_only && cover_frame(dev)) {  // catch-up
     widescreen::end_frame();
     return D3D_OK;
   }
@@ -403,7 +462,13 @@ HRESULT STDMETHODCALLTYPE hkPresent(IDirect3DDevice9* dev, const RECT* src, cons
       frames = 0, since = now;
     }
   }
-  render(dev);
+  if (!g_cfg.video_only) {
+    render(dev);
+  } else if (dev == g_device) {
+    // No keyboard hook, overlay or game tasks in graphics-only mode.
+    if (!g_frame.fetch_add(1, std::memory_order_relaxed)) LOGI("video only: first frame");
+    if (g_cfg.debug_hidden) debug_shots(dev);
+  }
   g_own_drawing = false;
   if (dev == g_device) dst = display::before_present(wnd ? wnd : g_hwnd, dst);
   if (dev == g_device && g_cfg.debug_draw_every > 1) {
@@ -472,7 +537,7 @@ HRESULT STDMETHODCALLTYPE hkCreateDevice(IDirect3D9* d3d, UINT adapter, D3DDEVTY
     use = ours_for(d3d, adapter, type, pp, false, with_aa, mine);
     hr = oCreateDevice(d3d, adapter, type, focus, flags, use, out);
   }
-  if (FAILED(hr) && use != pp) {
+  if (FAILED(hr) && use != pp && !g_extra_device && !g_cfg.debug_hidden) {
     LOGW("D3D9: windowed device refused (0x%08lX), creating the game's own", (unsigned long)hr);
     use = pp;
     hr = oCreateDevice(d3d, adapter, type, focus, flags, pp, out);
@@ -490,6 +555,9 @@ HRESULT STDMETHODCALLTYPE hkCreateDevice(IDirect3D9* d3d, UINT adapter, D3DDEVTY
                 (void**)&oPresent);
     patch::hook("IDirect3DDevice9::Reset", (uintptr_t)vt[kVtReset], (void*)&hkReset,
                 (void**)&oReset);
+  }
+  if (!g_cfg.video_only && !oDrawPrimitive) {
+    void** vt = *reinterpret_cast<void***>(*out);
     patch::hook("IDirect3DDevice9::DrawPrimitive", (uintptr_t)vt[kVtDrawPrimitive], (void*)&hkDrawPrimitive,
                 (void**)&oDrawPrimitive);
     patch::hook("IDirect3DDevice9::DrawIndexedPrimitive", (uintptr_t)vt[kVtDrawIndexedPrimitive],
@@ -513,8 +581,9 @@ IDirect3D9* WINAPI hkDirect3DCreate9(UINT sdk) {
   IDirect3D9* d3d = oDirect3DCreate9(sdk);
   if (d3d && !oCreateDevice) {
     void** vt = *reinterpret_cast<void***>(d3d);
-    patch::hook("IDirect3D9::CreateDevice", (uintptr_t)vt[kVtCreateDevice], (void*)&hkCreateDevice,
-                (void**)&oCreateDevice);
+    if (patch::hook("IDirect3D9::CreateDevice", (uintptr_t)vt[kVtCreateDevice], (void*)&hkCreateDevice,
+                    (void**)&oCreateDevice))
+      add_window_size(d3d, vt);
   }
   return d3d;
 }

@@ -145,7 +145,7 @@ HRESULT STDMETHODCALLTYPE hkCreateBuffer(IDirectSound* ds, LPCDSBUFFERDESC desc,
   DSBUFFERDESC d{};
   if (desc) d = *desc;
   if (!primary && g_global_focus) d.dwFlags |= DSBCAPS_GLOBALFOCUS;
-  if (movie) d.dwFlags |= DSBCAPS_CTRLVOLUME;  // so its volume can be lowered
+  if (movie || (!primary && g_cfg.debug_hidden)) d.dwFlags |= DSBCAPS_CTRLVOLUME;
   HRESULT hr = oCreateBuffer(ds, desc ? &d : desc, out, outer);
   if (SUCCEEDED(hr) && out && *out && !primary) {
     IDirectSoundBuffer* b = *out;
@@ -183,7 +183,8 @@ HRESULT WINAPI hkDSCreate(LPCGUID guid, LPDIRECTSOUND* out, LPUNKNOWN outer) {
 
 void install(const Config& cfg) {
   g_cfg = cfg;
-  g_global_focus = cfg.background_run && cfg.display != "fullscreen";
+  g_silent = cfg.debug_hidden;
+  g_global_focus = !cfg.debug_hidden && cfg.background_run && cfg.display != "fullscreen";
   g_movie_mb = percent_to_mb(cfg.movie_volume);
   HMODULE ds = GetModuleHandleW(L"dsound.dll");  // imported by tmnt.exe
   auto create = ds ? (uintptr_t)GetProcAddress(ds, "DirectSoundCreate") : 0;
@@ -191,6 +192,8 @@ void install(const Config& cfg) {
     LOGW("sound: DirectSoundCreate not hooked; movie volume and background sound are off");
     return;
   }
+  if (g_silent) LOGI("sound (lab): hidden run muted");
+  if (cfg.video_only) return;  // hidden video tests need only the DirectSound mute
   if (uintptr_t a = patch::find("mwPlyCreateSofdec", kCreateSofdecSig))
     patch::hook("mwPlyCreateSofdec", a, (void*)&hkCreateSofdec, (void**)&oCreateSofdec);
   if (uintptr_t a = patch::find("sound_object_ptr", kSoundObjSig)) {
@@ -218,6 +221,7 @@ void reapply() {
 
 void set_silent(bool on) {
   std::lock_guard<std::mutex> lock(g_lock);
+  if (g_cfg.debug_hidden) return;
   if (g_silent == on) return;
   g_silent = on;
   if (!oSetVolume) return;

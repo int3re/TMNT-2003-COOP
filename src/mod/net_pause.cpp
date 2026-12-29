@@ -4,6 +4,7 @@
 #include <string>
 
 #include "common/log.h"
+#include "mod/game_text.h"
 #include "mod/four_players.h"
 #include "mod/lockstep.h"
 #include "mod/native_menu.h"
@@ -11,6 +12,8 @@
 
 namespace net_pause {
 namespace {
+
+using game_text::tr;
 
 // --- the game (TMNT.EXE bc49a82c..., re/notes.md §34) ------------------------------
 // The level's round asks 0x411332 (the task in ebx) every frame of play: with
@@ -70,7 +73,8 @@ int __cdecl pause_asked(int key, int kind, int device) {
   g_question = g_told = false;
   g_steps = 0;
   LOGI("pause: player %d stops the game for everybody (frame %u)", by + 1, lockstep::frame());
-  native_menu::notify("ПАУЗА ИГРОКА", std::to_string(by + 1));  // (the value's font has no Russian letters)
+  native_menu::notify(tr("ПАУЗА ИГРОКА", "PAUSED BY PLAYER"),
+                      std::to_string(by + 1));  // (the value's font has no Russian letters)
   return 1;
 }
 
@@ -87,7 +91,8 @@ void __cdecl hkMenuStep(void* data) {
       without = kDecide;
       if (!g_told && (four::pressed(g_owner) & kDecide)) {
         g_told = true;
-        native_menu::notify("В МЕНЮ ВСЕХ УВОДИТ ИГРОК", "1");  // (the menus' letters have no Щ: not "ВЕДУЩИЙ")
+        native_menu::notify(tr("В МЕНЮ ВСЕХ УВОДИТ ИГРОК", "RETURNING TO MENU WITH PLAYER"),
+                            "1");  // (the menus' letters have no Щ: not "ВЕДУЩИЙ")
       }
     }
     // Anybody's pause key again: back to the game.
@@ -112,7 +117,7 @@ int __cdecl pause_result() {
       LOGI("pause: this PC's player leaves the game");
     } else {
       out = kBack;  // (that player's game closes; this one goes on)
-      native_menu::notify("ИГРУ ПОКИДАЕТ ИГРОК", std::to_string(g_owner + 1));
+      native_menu::notify(tr("ИГРУ ПОКИДАЕТ ИГРОК", "LEAVING PLAYER"), std::to_string(g_owner + 1));
     }
   }
   LOGI("pause: over at frame %u: %s (player %d's choice)", lockstep::frame(),

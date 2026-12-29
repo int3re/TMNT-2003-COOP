@@ -8,7 +8,21 @@ details with addresses are in [re/notes.md](../../re/notes.md).
 
 > **Network compatibility.** All players must have a version with the same protocol number
 > (the mod itself refuses with a clear message if the protocols differ). Right now it is protocol 13:
-> version 0.16.0. (Protocol 12: versions 0.13.8, 0.13.9, 0.14.0, 0.15.0 and 0.15.1.)
+> versions 0.16.0 and 0.17.0. (Protocol 12: versions 0.13.8, 0.13.9, 0.14.0, 0.15.0 and 0.15.1.)
+
+- **0.17.0** (2026-12-30). English menus and graphics-only mode.
+  - [#1](https://github.com/int3re/TMNT-2003-COOP/issues/1) and
+    [#3](https://github.com/int3re/TMNT-2003-COOP/issues/3). The mod identifies the
+    game's resources before composing text. Tested NETWORK, settings and a two-copy
+    session on the two-disc English version. Use `[ui] language` to change the mod's
+    menu language. The launcher and F2 remain in Russian. The EU edition is untested.
+  - The log reports how many gamepads the game sees at the main menu. If it sees
+    none, the log suggests checking Steam Input.
+  - [#2](https://github.com/int3re/TMNT-2003-COOP/issues/2). Executables missing
+    essential co-op functions now default to graphics only, without Steam or networking.
+    To select this mode manually set `[mod] video_only=1`. Startup stalls before the first
+    frame get extra diagnostics. Verified 3840×2160 windowed rendering and 16× filtering
+    on an available copy. The reported `84b6827c…` executable was unavailable for testing.
 
 - **0.16.0:** a player's review of the mod (2026-11-23): "everybody needs the jump attack: Nano,
   Stockman and many bosses are hard to get past without it" and "I would add Oroku Saki: a group

@@ -61,6 +61,7 @@ std::string key_name(int dik);
 // buttons, the stick past about 80%, the hat's eighths) and the sticks as the
 // pad slots keep them (4 bytes, 0x80 = centre). Game thread.
 int pad_count();
+bool pad_count_available();
 int pad_of(int player);  // 0 / 1; may be past pad_count()
 std::string pad_name(int index);
 bool pad_read(int index, const int buttons[tmnp::kNumSlots], uint16_t& bits, uint32_t& sticks);

@@ -37,6 +37,7 @@ struct Config {
   tlog::Level log_level = tlog::Info;
 
   // [mod] (host side, inside tmnt.exe)
+  bool video_only = false;  // skip gameplay, sound, input, menus, saves and networking
   bool p2_binds_auto = true;  // read P2 keyboard binds from game memory
   int p2_keys[tmnp::kNumSlots];  // DIK code per slot, -1 = none
   // РАСКЛАДКА: СВОЯ, the keys a player set in the game's key table, kept when
@@ -100,7 +101,8 @@ struct Config {
   bool intro_skip = false;   // press Start through the intro to the main menu
 
   // [ui]
-  std::string menu_label = "СЕТЕВАЯ ИГРА";  // the main menu item's text
+  std::string language = "auto";  // in-game labels: auto (TMNT.DAT), ru, en
+  std::string menu_label;  // empty selects the localised network label
   bool debug_window = false;  // F2 opens tmntnet's ImGui window (the pages are in the game's look)
   bool nametags = true;       // a game together: each player's name over their turtle
 

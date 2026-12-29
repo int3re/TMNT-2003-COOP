@@ -51,12 +51,12 @@ $strangerDir = Client-Dir "stranger" 3 @("mock_lobby=0")
 
 function Start-Client($dir, $seconds) {
   Start-Process -FilePath "$dir\tmntnet-client.exe" -ArgumentList "--nogui", "--test", "--seconds", $seconds `
-    -WorkingDirectory $dir -NoNewWindow -PassThru -RedirectStandardOutput "$dir\stdout-$([guid]::NewGuid()).txt"
+    -WorkingDirectory $dir -WindowStyle Hidden -PassThru -RedirectStandardOutput "$dir\stdout-$([guid]::NewGuid()).txt"
 }
 function Stamp() { (Get-Date).ToString("HH:mm:ss.fff") }
 
 $game = Start-Process -FilePath "$hostDir\tmnt.exe" -ArgumentList 62 -WorkingDirectory $hostDir `
-  -NoNewWindow -PassThru -RedirectStandardOutput "$hostDir\fake_game.out"
+  -WindowStyle Hidden -PassThru -RedirectStandardOutput "$hostDir\fake_game.out"
 Start-Sleep -Milliseconds 1000
 $stranger = Start-Client $strangerDir 13
 Start-Sleep -Milliseconds 1000

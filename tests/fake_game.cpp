@@ -10,6 +10,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 namespace {
 
@@ -36,6 +37,7 @@ int main(int argc, char** argv) {
     return 2;
   }
   init();
+  if (argc > 1 && std::strcmp(argv[1], "--init-only") == 0) return 0;
 
   HWND wnd = CreateWindowExW(0, L"STATIC", L"fake tmnt", WS_OVERLAPPED, 0, 0, 64, 64, nullptr,
                              nullptr, GetModuleHandleW(nullptr), nullptr);

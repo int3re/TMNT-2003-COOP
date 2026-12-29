@@ -38,9 +38,9 @@ keys can also be set before the game starts, in the [launcher](#the-launcher).
 > memory at start-up. You need your own copy of the game.
 
 > [!NOTE]
-> The mod's in-game text and its launcher are in **Russian**: it was built for the
-> Russian-localised release of the game. On-screen names are quoted here as they appear, with an
-> English gloss. The whole documentation is available in English: **[docs/en](docs/en/README.md)**.
+> Look for **NETWORK** on the English main menu. The mod reads the menu language from
+> `TMNT.DAT`. To override it, set `language=en` or `language=ru` under `[ui]` in `tmntnet.ini`.
+> The launcher and the F2 panel remain in Russian. [English documentation](docs/en/README.md)
 
 The same kind of mod for other games: [TMNT 2: Battle Nexus](https://github.com/int3re/TMNT-2-BATTLE-NEXUS-COOP),
 [The Incredibles: Rise of the Underminer](https://github.com/int3re/INCREDIBLES-RISE-OF-THE-UNDERMINER-COOP),
@@ -175,7 +175,7 @@ Every menu and every screen in order, with a note on each new row:
 ## The mod's menus
 
 The mod is operated from inside the game. In the screenshots the **orange outline** marks what
-the mod added; everything else is the game's own. (The interface is Russian.)
+the mod added. Everything else is the game's own. These screenshots show the Russian version.
 
 <table>
   <tr>
@@ -326,9 +326,10 @@ there too. Gamepads, players 3 and 4, service keys: [Controls](docs/en/CONTROLS.
 ## What you need
 
 - **Windows 10 or 11**.
-- **Teenage Mutant Ninja Turtles (2003) for PC.** The mod is verified on the US `TMNT.EXE`
-  (SHA-256 `bc49a82c…573093e`) with the Russian localisation; on an unknown file it does not
-  break the game: it logs what it could not find and turns the matching features off.
+- **Teenage Mutant Ninja Turtles (2003) for PC.** Tested on the US executable with Russian
+  data (SHA-256 `bc49a82c…573093e`) and the two-disc English version (`f0821895…b95570d`).
+  All players need the same `TMNT.EXE`. If the mod cannot identify the functions it needs
+  for co-op, it switches to [graphics only](docs/en/TROUBLESHOOTING.md#graphics-only).
 - **For play over the internet: Steam** for every player. The game need not be on Steam and
   nothing has to be bought: the mod uses Steam's network through Valve's free test application
   (Spacewar, AppID 480).
@@ -365,7 +366,7 @@ next to the version.
 
 | Mod versions | Protocol | Play together |
 |---|---|---|
-| 0.16.0 | 13 | only with 0.16.0 |
+| 0.16.0 – 0.17.0 | 13 | yes |
 | 0.13.8 – 0.15.1 | 12 | yes |
 | 0.13.6 – 0.13.7 | 11 | yes |
 | 0.13.5 | 10 | only with 0.13.5 |
@@ -394,7 +395,7 @@ Not done:
   borderless mode, which looks the same.
 - A gamepad cannot pause (the game itself asks only the keyboard for the pause).
 - Gamepad buttons cannot be set in the launcher, only in the game's menu.
-- The mod's and the launcher's text is in Russian.
+- The launcher and the F2 panel are in Russian. The EU edition remains untested.
 
 Not verified:
 

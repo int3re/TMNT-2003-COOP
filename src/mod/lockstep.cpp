@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "common/log.h"
+#include "mod/game_text.h"
 #include "mod/csel.h"
 #include "mod/four_players.h"
 #include "mod/game_options.h"
@@ -24,6 +25,8 @@
 
 namespace lockstep {
 namespace {
+
+using game_text::tr;
 
 // CRT rand() / srand() in TMNT.EXE (0x565dbd / 0x565db0, re/notes.md §18): the
 // state is the calling thread's (_getptd() + 0x14); the game's logic runs on
@@ -622,8 +625,9 @@ void try_begin() {
   }
   g_players_now = s.players;
   if (!s.catchup)  // (coming into a running game: the screen's cover says so, overlay.cpp)
-    native_menu::notify(s.players >= 4 ? "ИГРА ВЧЕТВЕРОМ НАЧАЛАСЬ" : s.players == 3 ? "ИГРА ВТРОЁМ НАЧАЛАСЬ"
-                                                                                  : "ИГРА ВДВОЁМ НАЧАЛАСЬ");
+    native_menu::notify(s.players >= 4   ? tr("ИГРА ВЧЕТВЕРОМ НАЧАЛАСЬ", "4 PLAYER GAME STARTED")
+                        : s.players == 3 ? tr("ИГРА ВТРОЁМ НАЧАЛАСЬ", "3 PLAYER GAME STARTED")
+                                         : tr("ИГРА ВДВОЁМ НАЧАЛАСЬ", "2 PLAYER GAME STARTED"));
 }
 
 // The host's НАЧАТЬ ИГРУ goes to every game as a word in the host's buttons
@@ -723,7 +727,8 @@ bool wait_all(const Start& s) {
       g_stall_by[late] += took;
       if (took >= 1500) {  // (that game stood still: its window away, its PC busy, the way to it)
         LOGW("lockstep: frame %u waited %u ms for player %d's buttons", g_n, (unsigned)took, late + 1);
-        native_menu::notify("ЖДАЛИ ИГРОКА", std::to_string(late + 1) + ": " + std::to_string((took + 500) / 1000) + " С");
+        native_menu::notify(tr("ЖДАЛИ ИГРОКА", "WAITED FOR PLAYER"),
+                            std::to_string(late + 1) + ": " + std::to_string((took + 500) / 1000) + tr(" С", " S"));
       }
       return true;
     }
@@ -830,7 +835,7 @@ void __cdecl hkMasks() {
     if (r && g_n + 1 >= r) {  // our player is ours again from here
       g_catchup = false;
       LOGI("lockstep: back in the game at frame %u (caught up in %u s)", g_n, (GetTickCount() - g_catchup_ms) / 1000);
-      native_menu::notify("СНОВА В ИГРЕ");
+      native_menu::notify(tr("СНОВА В ИГРЕ", "BACK IN GAME"));
     }  // (meanwhile the screen says so: overlay.cpp's cover)
   }
   DWORD now = GetTickCount();
@@ -853,6 +858,29 @@ void __cdecl hkMasks() {
 }
 
 }  // namespace
+
+bool compatible_layout() {
+  // The log in #2 had missing and ambiguous matches before a stall on
+  // startup. Require the complete set before installing any gameplay hook.
+  const struct {
+    const char *name, *sig;
+  } checks[] = {{"main_loop_running", kRunningSig},
+                {"save_serialize", kSerializeSig},
+                {"save_deserialize", kDeserializeSig},
+                {"loader_read_stat", kLoaderStatSig},
+                {"player_masks", kMasksSig},
+                {"crt_rand", kRandSig},
+                {"crt_srand", kSrandSig}};
+  bool ok = true;
+  for (const auto& c : checks) {
+    size_t n = patch::find_all(c.sig).size();
+    if (n != 1) {
+      LOGW("compatibility: %s has %zu matches, expected one", c.name, n);
+      ok = false;
+    }
+  }
+  return ok;
+}
 
 void install(const Config& cfg) {
   g_cfg = cfg;
@@ -924,12 +952,15 @@ void on_keyboard(uint8_t* keys) {
     static int polls = 0;
     if (++polls == g_cfg.debug_stall_at) Sleep((DWORD)g_cfg.debug_stall_ms);
   }
-  if (int p = g_back_notice.exchange(0)) native_menu::notify("СНОВА В ИГРЕ", "ИГРОК " + std::to_string(p));
+  if (int p = g_back_notice.exchange(0))
+    native_menu::notify(tr("СНОВА В ИГРЕ", "BACK IN GAME"), tr("ИГРОК ", "PLAYER ") + std::to_string(p));
   if (g_cfg.debug_task_log) log_tasks();
   finish_bank();
   if (g_ended_notice.exchange(false)) {
     int n = g_players_now;
-    native_menu::notify(n >= 4 ? "ИГРА ВЧЕТВЕРОМ ЗАКОНЧЕНА" : n == 3 ? "ИГРА ВТРОЁМ ЗАКОНЧЕНА" : "ИГРА ВДВОЁМ ЗАКОНЧЕНА");
+    native_menu::notify(n >= 4   ? tr("ИГРА ВЧЕТВЕРОМ ЗАКОНЧЕНА", "4 PLAYER GAME ENDED")
+                        : n == 3 ? tr("ИГРА ВТРОЁМ ЗАКОНЧЕНА", "3 PLAYER GAME ENDED")
+                                 : tr("ИГРА ВДВОЁМ ЗАКОНЧЕНА", "2 PLAYER GAME ENDED"));
     four::set_buttons(2, 0);  // (players 3 and 4 let go of what the session held)
     four::set_buttons(3, 0);
   }

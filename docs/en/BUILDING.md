@@ -74,6 +74,7 @@ all the checks have passed.
 | Script | What it checks |
 |---|---|
 | `tests/run_integration.ps1` | client → ENet → hook → player 2's keys (`PASS`) |
+| `tests/run_compatibility.ps1` | lettering without game data, forced and automatic graphics-only mode |
 | `tests/run_launcher_lab.ps1` | the launcher against a stand-in GitHub and a stand-in game folder, without a window: install, update, wrong checksum, cancel, uninstall, self-update at start, the "Графика" (Graphics), "Звук" (Sound) and "Управление" (Controls) tabs, an exhaustive check of all values — 25 scenarios in all (`ALL OK`). Needs Python |
 | `tests/run_steam_mock.ps1` | the Steam logic on the mock, without Steam and accounts: entering the lobby by the host's SteamID, refusing a stranger, a hard kill of the client and a restart, leaving with a goodbye, Hello before lobby membership, 10 % loss and 40 ms of delay, a silent death of the client (`ALL OK`, 13 checks) |
 | `tests/run_chaos.ps1 -ChaosDir <folder>` | the LAN/IP path through a "bad network" from [coop-anything](https://github.com/cranebeaker/coop-anything/tree/main/tools/chaos) and a 2.5 s outage in the middle |
@@ -150,7 +151,7 @@ Keys of the `[debug]` section in `tmntnet.ini`:
 | `dojo_pass_at=frame` | at this frame the dojo counts as passed (the game's own routine): its prize and all that follows |
 | `team_progress=0` | a level's rewards go to the first player's turtle alone, as before 0.16.0 (to compare) |
 | `ending_guard=0` | an ending scene that is ended before its own end leaves its tasks, as before 0.16.0 (to repeat the crash at closing the window during the staff roll) |
-| `hidden=1` | the game's window is not shown at all: not on the screen, not in the taskbar, never in front; the game's message boxes go to the log |
+| `hidden=1` | hidden run with sound muted. The game's message boxes go to the log |
 | `quit_after=seconds` | the game closes itself that many seconds after its start (a hidden window has no close button) |
 | `draw_every=N` | one frame of N reaches the video card (the game's drawing code runs as ever, the game is the same); a screenshot waits for such a frame |
 | `session_seed=N` | the host starts the session with this seed (to repeat a run) |

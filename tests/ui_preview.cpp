@@ -25,6 +25,10 @@ void host_kick(int) {}
 void host_invite(uint64_t) {}
 
 // The game-side modules ui.cpp talks to, faked for the preview.
+#include "mod/game_text.h"
+namespace game_text {
+bool english() { return false; }
+}  // namespace game_text
 #include "mod/native_menu.h"
 namespace main_menu {
 static Label g_fake_label;
@@ -134,6 +138,7 @@ int wmain(int argc, wchar_t** argv) {
   ImGui_ImplDX9_Init(dev);
   Config cfg;
   cfg.role = "host";
+  cfg.menu_label = "СЕТЕВАЯ ИГРА";
   ui::install(cfg);  // the main menu signature is absent here: only stores the config
   ui::setup_style();
 

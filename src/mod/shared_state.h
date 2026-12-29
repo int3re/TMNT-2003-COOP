@@ -14,4 +14,4 @@ struct RemotePlayer {
 };
 
 extern RemotePlayer g_p2;
-extern std::atomic<uint32_t> g_frame;  // keyboard polls = game frames
+extern std::atomic<uint32_t> g_frame;  // keyboard polls, or presents in video-only mode

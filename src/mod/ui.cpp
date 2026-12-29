@@ -13,6 +13,7 @@
 
 #include "common/joincode.h"
 #include "common/log.h"
+#include "mod/game_text.h"
 #include "common/net.h"
 #include "common/protocol.h"
 #include "common/version.h"
@@ -23,6 +24,8 @@
 
 namespace ui {
 namespace {
+
+using game_text::tr;
 
 Config g_cfg;
 bool g_open = false;
@@ -349,7 +352,7 @@ void watch_connections(const HostStatus& st) {
   static bool was_away = false;
   static int had_steam = -1;  // (-1 until the network has started)
   if (st.started) {
-    if (had_steam == 0 && st.steam) native_menu::notify("СТИМ ПОДКЛЮЧЕН", st.steam_name);
+    if (had_steam == 0 && st.steam) native_menu::notify(tr("СТИМ ПОДКЛЮЧЕН", "STEAM CONNECTED"), st.steam_name);
     had_steam = st.steam ? 1 : 0;
   }
   static std::vector<HostStatus::Guest> had;
@@ -365,22 +368,26 @@ void watch_connections(const HostStatus& st) {
   // (a page of ours has the players and their states on it: no notices over it)
   const bool quiet = native_menu::covers_screen();
   for (const HostStatus::Guest& g : st.guests) {
-    if (!in(had, g) && !quiet) native_menu::notify("ИГРОК ПОДКЛЮЧИЛСЯ", std::to_string(g.player) + "  " + g.name);
+    if (!in(had, g) && !quiet)
+      native_menu::notify(tr("ИГРОК ПОДКЛЮЧИЛСЯ", "PLAYER JOINED"), std::to_string(g.player) + "  " + g.name);
     for (const HostStatus::Guest& o : had)
       if (same(o, g) && g.ready && !o.ready && !quiet)
-        native_menu::notify("ИГРОК ГОТОВ", std::to_string(g.player) + "  " + g.name);
+        native_menu::notify(tr("ИГРОК ГОТОВ", "PLAYER READY"), std::to_string(g.player) + "  " + g.name);
   }
   for (const HostStatus::Guest& g : had)
-    if (!in(st.guests, g) && !quiet) native_menu::notify("ИГРОК ВЫШЕЛ", std::to_string(g.player) + "  " + g.name);
+    if (!in(st.guests, g) && !quiet)
+      native_menu::notify(tr("ИГРОК ВЫШЕЛ", "PLAYER LEFT"), std::to_string(g.player) + "  " + g.name);
   had = st.guests;
   // This game in a friend's (the game on every PC).
   bool away = st.away == 2 && st.away_up;
-  if (away && !was_away) native_menu::notify("ВЫ ПОДКЛЮЧИЛИСЬ", native_menu::latin(st.away_host));
-  if (!away && was_away) native_menu::notify("ИГРА ДРУГА ЗАКОНЧЕНА", native_menu::latin(last_host));
+  if (away && !was_away)
+    native_menu::notify(tr("ВЫ ПОДКЛЮЧИЛИСЬ", "CONNECTED TO HOST"), native_menu::latin(st.away_host));
+  if (!away && was_away)
+    native_menu::notify(tr("ИГРА ДРУГА ЗАКОНЧЕНА", "HOST ENDED THE GAME"), native_menu::latin(last_host));
   was_away = away;
   if (away) last_host = st.away_host;
   if (st.away_error != last_error) {
-    if (!st.away_error.empty()) native_menu::notify("НЕ УДАЛОСЬ ПОДКЛЮЧИТЬСЯ");
+    if (!st.away_error.empty()) native_menu::notify(tr("НЕ УДАЛОСЬ ПОДКЛЮЧИТЬСЯ", "CONNECTION FAILED"));
     last_error = st.away_error;
   }
 }
@@ -402,10 +409,12 @@ void show_waiting(const HostStatus& st) {
     }
     if (w.here == Where::Elsewhere) {
       uint32_t t = GetTickCount() - w.since_ms;
-      if (t < 8000 || t % 30000 < 5000) letters = w.there == Where::Ready ? "ДРУГ ЖДЁТ В ГЛАВНОМ МЕНЮ" : "ВЫЙДИТЕ В ГЛАВНОЕ МЕНЮ";
+      if (t < 8000 || t % 30000 < 5000)
+        letters = w.there == Where::Ready ? tr("ДРУГ ЖДЁТ В ГЛАВНОМ МЕНЮ", "FRIEND WAITING IN MAIN MENU")
+                                          : tr("ВЫЙДИТЕ В ГЛАВНОЕ МЕНЮ", "RETURN TO MAIN MENU");
       if (w.there != Where::Ready) who.clear();
     } else if (w.here == Where::NotReady) {
-      letters = "НАЖМИТЕ ГОТОВ В СЕТЕВОЙ ИГРЕ";
+      letters = tr("НАЖМИТЕ ГОТОВ В СЕТЕВОЙ ИГРЕ", "SELECT READY IN NETWORK");
       who.clear();
     } else if (w.here == Where::Ready || w.here == Where::Progress) {
       // (paused for a moment while it starts or loads: said only when it lasts)
@@ -413,15 +422,15 @@ void show_waiting(const HostStatus& st) {
       uint32_t now = GetTickCount();
       if (w.there != Where::Paused) paused_since = 0;
       else if (!paused_since) paused_since = now;
-      letters = paused_since && now - paused_since >= 1500 ? "ИГРА ДРУГА НА ПАУЗЕ"
-                : w.there == Where::Elsewhere             ? "ДРУГ НЕ В ГЛАВНОМ МЕНЮ"
-                : w.there == Where::NotReady              ? "ЖДЁМ ГОТОВНОСТИ"
-                                                          : "ЖДЁМ ДРУГА";
+      letters = paused_since && now - paused_since >= 1500 ? tr("ИГРА ДРУГА НА ПАУЗЕ", "FRIEND PAUSED THE GAME")
+                : w.there == Where::Elsewhere              ? tr("ДРУГ НЕ В ГЛАВНОМ МЕНЮ", "FRIEND AWAY FROM MAIN MENU")
+                : w.there == Where::NotReady               ? tr("ЖДЁМ ГОТОВНОСТИ", "WAITING FOR READY")
+                                                           : tr("ЖДЁМ ДРУГА", "WAITING FOR FRIEND");
       if (w.there == Where::NotReady && w.there_player > 0) who = std::to_string(w.there_player) + "  " + who;
     }
   }
   // The host's НАЧАТЬ ИГРУ at work: its game goes into the story by itself.
-  if (!w.pending && lockstep::starting_story()) letters = "НАЧИНАЕМ ИГРУ", who.clear();
+  if (!w.pending && lockstep::starting_story()) letters = tr("НАЧИНАЕМ ИГРУ", "STARTING GAME"), who.clear();
   if (native_menu::covers_screen()) letters.clear();  // (a page of ours says it itself, at its bottom)
   native_menu::set_status(letters, letters.empty() ? std::string() : who);
 }

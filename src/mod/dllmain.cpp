@@ -35,6 +35,7 @@
 #include "mod/lockstep.h"
 #include "mod/voice_sync.h"
 #include "mod/game_options.h"
+#include "mod/game_text.h"
 #include "mod/csel.h"
 #include "mod/display.h"
 #include "mod/dinput_hook.h"
@@ -346,7 +347,7 @@ DWORD WINAPI profiler(void*) {
   return 0;
 }
 
-DWORD WINAPI watchdog(void*) {
+DWORD WINAPI watchdog(void* startup) {
   uint32_t last = 0;
   DWORD since = GetTickCount(), next = 4000;
   int said = 0;
@@ -360,14 +361,18 @@ DWORD WINAPI watchdog(void*) {
       last = polls, since = now, next = 4000, stuck = false;
       continue;
     }
-    if (!last || now - since < next || said >= 16) continue;  // (not begun yet; not long enough; said enough)
-    next += next < 20000 ? 5000 : 30000;
+    if (now - since < next || said >= 16) continue;
+    if (!last && now - since < 20000) continue;  // cold start can be slow
+    next = now - since + (now - since < 20000 ? 5000 : 30000);
     stuck = true;
     ++said;
     if (lockstep::waiting_for_buttons())
       LOGW("watchdog: no frame for %lu s: the game waits for another PC's buttons", (now - since) / 1000);
-    else
-      say_where(lockstep::game_thread(), (unsigned)((now - since) / 1000));
+    else {
+      DWORD tid = lockstep::game_thread();
+      if (!last && said == 1) LOGW("watchdog: still waiting for the first frame");
+      say_where(tid ? tid : (DWORD)(uintptr_t)startup, (unsigned)((now - since) / 1000));
+    }
   }
 }
 
@@ -404,20 +409,42 @@ void init(const char* how) {
   if (!have_ini) LOGW("tmntnet.ini not found next to tmnt.exe, using defaults (role=host)");
   LOGI("logs of the runs before: %lstmntnet-logs\\ (the last ten)", dir.c_str());
   install_crash_log();
-  if (HANDLE w = CreateThread(nullptr, 0, watchdog, nullptr, 0, nullptr)) CloseHandle(w);
-  if (cfg.debug_profile)
-    if (HANDLE w = CreateThread(nullptr, 0, profiler, nullptr, 0, nullptr)) CloseHandle(w);
 
   wchar_t exe[MAX_PATH];
   GetModuleFileNameW(nullptr, exe, MAX_PATH);
   uint8_t hash[32] = {};
+  const KnownExe* known = nullptr;
   if (sha256_file(exe, hash)) {
-    const KnownExe* known = find_known_exe(hash);
+    known = find_known_exe(hash);
     LOGI("tmnt.exe sha256 %s (%s)", to_hex(hash, 32).c_str(),
-         known ? known->label : "unknown build: only signature-based lookups");
+         known ? known->label : "unknown build: checking compatibility");
   } else {
     LOGW("cannot hash %ls", exe);
   }
+
+  // The integration stand-in has no game data and only exercises DirectInput.
+  // Check real installations before a single gameplay hook or save restore.
+  if (!cfg.video_only && !known && GetFileAttributesW((dir + L"TMNT.DAT").c_str()) != INVALID_FILE_ATTRIBUTES &&
+      !lockstep::compatible_layout()) {
+    LOGW("compatibility: unsupported gameplay layout, selecting video only");
+    cfg.video_only = true;
+  }
+  void* startup = !strcmp(how, "InitializeASI") ? (void*)(uintptr_t)GetCurrentThreadId() : nullptr;
+  if (HANDLE w = CreateThread(nullptr, 0, watchdog, startup, 0, nullptr)) CloseHandle(w);
+  if (cfg.video_only) {
+    LOGI("video only: display and graphics, no gameplay, menus, saves, input, Steam or network");
+    widescreen::install(cfg);
+    display::install(cfg);
+    quality::install(cfg);
+    ambient::install(cfg);
+    if (cfg.debug_hidden) audio::install(cfg);
+    overlay::install(cfg);
+    return;
+  }
+  if (cfg.debug_profile)
+    if (HANDLE w = CreateThread(nullptr, 0, profiler, nullptr, 0, nullptr)) CloseHandle(w);
+  game_text::configure(cfg.language);
+  if (cfg.menu_label.empty()) cfg.menu_label = game_text::tr("СЕТЕВАЯ ИГРА", "NETWORK");
 
   // Game-side features work on any PC that runs the game.
   lockstep::install(cfg);  // (first: WinMain's single-instance check)

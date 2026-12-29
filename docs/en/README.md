@@ -6,9 +6,9 @@ Online co-op for Teenage Mutant Ninja Turtles (2003, PC). Where to start depends
 need.
 
 > [!NOTE]
-> The mod's in-game text and its launcher are in **Russian**: the mod was built for the
-> Russian-localised release of the game. On-screen names are quoted in these pages as they
-> appear, in Cyrillic, with an English gloss; the screenshots show the Russian interface.
+> The mod's additions to the game menus are available in English and Russian. On the
+> English main menu choose **NETWORK**. These pages use screenshots of the Russian game
+> and give English translations. The launcher and the F2 panel are in Russian.
 
 ## For players
 

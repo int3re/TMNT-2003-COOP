@@ -61,7 +61,6 @@ float g_letter_scale = 1.0f;
 // Room on the left of our pictures for a slanted Т / Ч (game_text::compose);
 // the sprite moves left by what is more than its usual 4 texels.
 constexpr int kMargin = 16;
-const char* const kLabels[kNew] = {"ТРИ ИГРОКА", "ЧЕТЫРЕ ИГРОКА"};
 
 #pragma pack(push, 1)
 struct SpriteEntry {
@@ -277,13 +276,15 @@ void install(const Config&) {
   }
   // The labels: the game's letters, read from TMNT.DAT off the game thread.
   std::thread([] {
+    const char* const kLabels[kNew] = {game_text::tr("ТРИ ИГРОКА", "3 PLAYERS"),
+                                      game_text::tr("ЧЕТЫРЕ ИГРОКА", "4 PLAYERS")};
     bool ok = game_text::load(), own = ok;
     for (int k = 0; own && k < kNew; ++k) own = game_text::compose(kLabels[k], g_bitmaps[k], kMargin, game_text::Style::Story);
     for (int k = 0; ok && !own && k < kNew; ++k) ok = game_text::compose(kLabels[k], g_bitmaps[k], kMargin);
     g_letter_scale = own ? 1.0f : kOptionLetters;
     g_pictures = ok ? 1 : -1;
     if (ok)
-      LOGI("story menu: \"%s\" and \"%s\" made of the game's %s letters", kLabels[0], kLabels[1],
+      LOGI("story menu: \"%s\" and \"%s\" in %s style", kLabels[0], kLabels[1],
            own ? "story menu" : "option page");
     else
       LOGW("story menu: the game's letters are not available; the menu stays the game's");

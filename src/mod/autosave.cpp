@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "common/log.h"
+#include "mod/game_text.h"
 #include "common/net.h"
 #include "mod/game_options.h"
 #include "mod/main_menu.h"
@@ -17,6 +18,8 @@
 
 namespace autosave {
 namespace {
+
+using game_text::tr;
 
 // TMNT.EXE bc49a82c...: serialize(buf) (0x4aa585) builds the 0x1168-byte
 // savegame.dat image from the progress in the config object, version byte and
@@ -127,11 +130,11 @@ bool save_now(const char* why) {
     DWORD err = GetLastError();
     DeleteFileW(g_tmp.c_str());
     LOGW("autosave (%s): cannot write %ls (error %lu)", why, g_path.c_str(), err);
-    native_menu::notify("АВТОЗАПИСЬ НЕ УДАЛАСЬ");
+    native_menu::notify(tr("АВТОЗАПИСЬ НЕ УДАЛАСЬ", "AUTOSAVE FAILED"));
     return false;
   }
   LOGI("autosave (%s): savegame.dat written", why);
-  native_menu::notify("АВТОЗАПИСЬ ГОТОВА");
+  native_menu::notify(tr("АВТОЗАПИСЬ ГОТОВА", "AUTOSAVED"));
   return true;
 }
 

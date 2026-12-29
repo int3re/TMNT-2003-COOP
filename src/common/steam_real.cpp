@@ -36,6 +36,7 @@ std::wstring own_dir() {
 }
 
 void fail(const char* log_line, const char* reason) {
+  if (g_reason == reason) return;  // automatic retry every five seconds
   g_reason = reason;
   LOGW("Steam недоступен (Steam unavailable): %s; using ENet (LAN / IP) only", log_line);
 }

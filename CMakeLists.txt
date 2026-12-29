@@ -196,6 +196,10 @@ endif()
 # --- tests: stand-in tmnt.exe that loads the real mod (no game needed) -------
 # build/tests/<config>/tmnt.exe + tmntnet.asi, client/ = test client.
 # Run tests/run_integration.ps1.
+add_executable(game_text_test tests/game_text_test.cpp src/mod/game_text.cpp)
+target_link_libraries(game_text_test PRIVATE tmntnet_common gdi32)
+set_target_properties(game_text_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
+
 add_executable(fake_game tests/fake_game.cpp)
 target_compile_definitions(fake_game PRIVATE ${OUR_DEFS})
 target_link_libraries(fake_game PRIVATE dinput8 dxguid)

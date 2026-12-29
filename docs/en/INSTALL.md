@@ -105,5 +105,6 @@ next to the installer in the build archive and put it next to `TMNT.EXE` instead
 ## Checking
 
 After the game is started, `tmntnet.log` appears next to `TMNT.EXE`, and the main menu gets the
-item **СЕТЕВАЯ ИГРА** (Network game; the second row). If they are not there, see
+item **NETWORK** or **СЕТЕВАЯ ИГРА** in the second row. Graphics-only mode disables
+the mod's menus. For details see
 ["If something is wrong"](TROUBLESHOOTING.md).

@@ -108,6 +108,7 @@ struct Font {
 
 std::mutex g_lock;
 std::atomic<bool> g_ready{false};
+bool g_english = false, g_russian_keys = false, g_english_keys = false, g_russian_labels = false;
 std::vector<Image> g_images;  // stable: reserved before filling
 std::vector<Owners> g_owners;  // one a label, stable the same way
 // Style::Options, MainMenu, Story (whose labels have spaces after digits only:
@@ -150,12 +151,14 @@ bool read_entry(HANDLE f, const char* name, std::vector<uint8_t>& out) {
   if (!ReadFile(f, toc.data(), DWORD(toc.size() * 4), &n, nullptr) || n != toc.size() * 4) return false;
   uint32_t dir = toc[count * 2], dir_size = toc[count * 2 + 1];
   if (!dir || dir_size < count * 0x30) return false;
+  dir_size = count * 0x30;
   std::vector<char> names(dir_size);
   SetFilePointer(f, (LONG)dir, nullptr, FILE_BEGIN);
   if (!ReadFile(f, names.data(), dir_size, &n, nullptr) || n != dir_size) return false;
   for (uint32_t i = 0; i < count; ++i) {
     if (_strnicmp(&names[size_t(i) * 0x30], name, 32) != 0) continue;
     uint32_t off = toc[i * 2], size = toc[i * 2 + 1];
+    if (!size || size > 64 * 1024 * 1024) return false;
     out.resize(size);
     SetFilePointer(f, (LONG)off, nullptr, FILE_BEGIN);
     return ReadFile(f, out.data(), size, &n, nullptr) && n == size;
@@ -185,12 +188,13 @@ void decode_txd(const std::vector<uint8_t>& d, const std::map<std::string, size_
       int w = (int)u32(o + 24), h = (int)u32(o + 28), depth = (int)u32(o + 32), stride = (int)u32(o + 36);
       size_t p = o + 24 + ss;
       auto it = want.find(name);
-      if (lv == 0 && it != want.end() && w > 0 && h > 0 && w <= 2048 && h <= 2048 &&
-          p + size_t(h) * stride <= d.size()) {
+      if (lv == 0 && it != want.end() && index[it->second] < 0 && w > 0 && h > 0 && w <= 2048 && h <= 2048 &&
+          (depth == 4 || depth == 8 || depth == 32) && stride >= (w * depth + 7) / 8 &&
+          ss <= d.size() - o - 24 && size_t(stride) <= (d.size() - p) / h) {
         Image img;
         img.w = w, img.h = h;
         img.px.resize(size_t(w) * h);
-        const uint8_t* pal = depth <= 8 ? &d[p + size_t(h) * stride] : nullptr;
+        const uint8_t* pal = depth <= 8 ? d.data() + p + size_t(h) * stride : nullptr;
         bool ok = !pal || p + size_t(h) * stride + (size_t(4) << depth) <= d.size();
         for (int y = 0; ok && y < h; ++y)
           for (int x = 0; x < w; ++x) {
@@ -207,6 +211,7 @@ void decode_txd(const std::vector<uint8_t>& d, const std::map<std::string, size_
           images.push_back(std::move(img));
         }
       }
+      if (chunk > d.size() - o - 12) return;
       o += 12 + chunk;
     }
   }
@@ -646,9 +651,11 @@ bool decode_bmp(const std::vector<uint8_t>& d, Image& img, bool as_alpha) {
   int32_t w, h;
   uint16_t bpp;
   memcpy(&off, &d[10], 4), memcpy(&hsize, &d[14], 4), memcpy(&w, &d[18], 4), memcpy(&h, &d[22], 4), memcpy(&bpp, &d[28], 2);
+  if (h < -4096 || h == 0 || hsize > d.size() - 14 || off > d.size()) return false;
   bool flip = h > 0;
   h = std::abs(h);
   if (w <= 0 || w > 4096 || h > 4096 || (bpp != 8 && bpp != 4)) return false;
+  if (14 + hsize + (4u << bpp) > off) return false;
   const uint8_t* pal = &d[14 + hsize];
   size_t stride = ((size_t(w) * bpp + 31) / 32) * 4;
   if (off + stride * h > d.size()) return false;
@@ -668,6 +675,7 @@ bool decode_bmp(const std::vector<uint8_t>& d, Image& img, bool as_alpha) {
 
 bool load_font() {
   if (g_font_ok) return true;
+  if (!g_russian_keys && !g_english_keys) return false;
   std::wstring path = module_dir(nullptr) + L"TMNT.DAT";
   HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
   if (f == INVALID_HANDLE_VALUE) return false;
@@ -684,8 +692,14 @@ bool load_font() {
   for (size_t p = 0; (p = text.find('\n', p)) != std::string::npos;) {
     ++p;
     int code, x0, y0, x1, y1;
-    if (sscanf_s(text.c_str() + p, "%d %d %d %d %d", &code, &x0, &y0, &x1, &y1) == 5 && code >= 32 && code < 128)
+    if (sscanf_s(text.c_str() + p, "%d %d %d %d %d", &code, &x0, &y0, &x1, &y1) == 5 && code >= 32 && code < 128 &&
+        x0 >= 0 && y0 >= 0 && x1 > x0 && y1 > y0 && x1 <= c.w && y1 <= c.h)
       g_cells[code] = metrics[code] = Cell{x0, y0, x1, y1};
+  }
+  // The English font uses ASCII directly, with a different grid (22, not 24).
+  if (g_english_keys) {
+    g_font_ok = g_cells['A'].x1 > 0 && g_cells['?'].x1 > 0;
+    return g_font_ok;
   }
   // ...and the Latin capitals from the picture itself: rows 1 and 2 of its
   // 24-texel grid end with A..I and hold J..Z, one glyph after another.
@@ -712,12 +726,106 @@ bool load_font() {
     g_cells['`'] = metrics['\''];
   } else {
     LOGW("game text: the plain font's Latin letters were not found (%zu/%zu)", r1.size(), r2.size());
+    return false;
   }
   g_font_ok = true;
   return true;
 }
 
+// The Russian and English dictionaries have identical names AND sizes. A
+// word with the right number of letters can still be the wrong word (#1).
+// Recognise the actual source pictures before cutting any Russian glyphs.
+uint32_t fingerprint(const std::vector<uint8_t>& data) {
+  uint32_t hash = 2166136261u;
+  for (uint8_t b : data) hash = (hash ^ b) * 16777619u;
+  return hash;
+}
+
+// Draw a whole Unicode label in a memory DC. Use greyscale coverage for a
+// straight-alpha texture so no ClearType colours leak onto the menu.
+bool system_text(const std::string& text, Bitmap& out, int margin, Style style, bool plain) {
+  if (text.empty() || text.size() > 1024 || margin < 0 || margin > 64) return false;
+  std::wstring wide(text.size(), 0);
+  int n = MultiByteToWideChar(CP_UTF8, 0, text.data(), (int)text.size(), wide.data(), (int)wide.size());
+  if (!n) return false;
+  int size = plain ? 20 : style == Style::Story ? 54 : style == Style::MainMenu ? 39 : 33;
+  int height = plain ? 32 : kCanvasH;
+  HDC dc = CreateCompatibleDC(nullptr);
+  if (!dc) return false;
+  HFONT font = CreateFontW(-size, 0, 0, 0, FW_BOLD, !plain, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                           CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, L"Arial");
+  HGDIOBJ old_font = font ? SelectObject(dc, font) : nullptr;
+  SIZE extent{};
+  bool ok = old_font && GetTextExtentPoint32W(dc, wide.data(), n, &extent) && extent.cx > 0 && extent.cx <= 3900;
+  int width = 64;
+  while (ok && width < margin + extent.cx + 32) width *= 2;
+  BITMAPINFO info{};
+  auto& h = info.bmiHeader;
+  h.biSize = sizeof(h);
+  h.biWidth = width;
+  h.biHeight = -height;
+  h.biPlanes = 1;
+  h.biBitCount = 32;
+  void* bits = nullptr;
+  HBITMAP bmp = ok ? CreateDIBSection(dc, &info, DIB_RGB_COLORS, &bits, nullptr, 0) : nullptr;
+  HGDIOBJ old_bmp = bmp ? SelectObject(dc, bmp) : nullptr;
+  ok = old_bmp && bits;
+  if (ok) {
+    std::memset(bits, 0, size_t(width) * height * 4);
+    SetBkMode(dc, TRANSPARENT);
+    SetTextColor(dc, RGB(255, 255, 255));
+    ok = TextOutW(dc, margin, (height - extent.cy) / 2 - (plain ? 0 : 2), wide.data(), n) && GdiFlush();
+  }
+  if (ok) {
+    out.w = width;
+    out.h = height;
+    out.text_w = margin + extent.cx;
+    out.bgra.resize(size_t(width) * height);
+    auto* mask = static_cast<const uint32_t*>(bits);
+    for (int y = 0; y < height; ++y)
+      for (int x = 0; x < width; ++x) {
+        int i = y * width + x;
+        uint32_t ink = mask[i] & 255;
+        uint32_t shadow = !plain && y >= 4 && x >= 3 ? mask[i - 4 * width - 3] & 255 : 0;
+        uint32_t a = ink + shadow * (255 - ink) / 255;
+        out.bgra[i] = a ? (a << 24) | (ink * 255 / a) * 0x010101 : 0;
+      }
+  }
+  if (old_bmp) SelectObject(dc, old_bmp);
+  if (bmp) DeleteObject(bmp);
+  if (old_font) SelectObject(dc, old_font);
+  if (font) DeleteObject(font);
+  DeleteDC(dc);
+  return ok;
+}
+
 }  // namespace
+
+void configure(const std::string& language) {
+  std::lock_guard<std::mutex> lock(g_lock);
+  read_dictionaries();
+  std::vector<uint8_t> metrics;
+  HANDLE f = CreateFileW((module_dir(nullptr) + L"TMNT.DAT").c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                         nullptr, OPEN_EXISTING, 0, nullptr);
+  if (f != INVALID_HANDLE_VALUE) {
+    if (read_entry(f, "font.met", metrics)) {
+      uint32_t id = fingerprint(metrics);
+      g_russian_keys = id == 0xA4A3CAC8;
+      g_english_keys = id == 0x22C62579;
+    }
+    CloseHandle(f);
+  }
+  const uint32_t options = fingerprint(g_option_txd), menu = fingerprint(g_menu_txd);
+  g_russian_labels = options == 0x6148AEEE && menu == 0xEFBACB76;
+  g_english = language == "en" || (language != "ru" && !g_russian_labels);
+  LOGI("game text: language=%s (%s), option/menu %08X/%08X, key font %s",
+       g_english ? "en" : "ru", language.c_str(), options, menu,
+       g_russian_keys ? "Cyrillic" : g_english_keys ? "Latin" : "unknown");
+}
+
+bool english() { return g_english; }
+bool russian_keys() { return g_russian_keys; }
+bool russian_labels() { return g_russian_labels; }
 
 // A letter's place in the plain font's picture (null: a space).
 const Cell* plain_cell(uint32_t cp) {
@@ -733,7 +841,10 @@ const Cell* plain_cell(uint32_t cp) {
 
 bool plain(const std::string& utf8, Bitmap& out) {
   std::lock_guard<std::mutex> lock(g_lock);
-  if (!load_font()) return false;
+  if (utf8.size() > 1024) return false;
+  if ((!g_russian_keys && std::any_of(utf8.begin(), utf8.end(), [](unsigned char c) { return c >= 128; })) ||
+      !load_font())
+    return system_text(utf8, out, 2, Style::Options, true);
   constexpr int kGap = 2;
   std::vector<uint32_t> text = codepoints(utf8);
   int w = 2;
@@ -789,7 +900,8 @@ int white_rows(const char* name) {
   return top < 0 ? 0 : bottom - top + 1;
 }
 
-bool pictures_in(const char* dictionary, const std::vector<std::string>& names, std::vector<Bitmap>& out) {
+bool pictures_in(const char* dictionary, const std::vector<std::string>& names, std::vector<Bitmap>& out,
+                 uint32_t* dictionary_id) {
   out.clear();
   std::wstring path = module_dir(nullptr) + L"TMNT.DAT";
   HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
@@ -798,6 +910,7 @@ bool pictures_in(const char* dictionary, const std::vector<std::string>& names, 
   bool ok = read_entry(f, dictionary, txd);
   CloseHandle(f);
   if (!ok) return false;
+  if (dictionary_id) *dictionary_id = fingerprint(txd);
   std::map<std::string, size_t> want;
   for (size_t i = 0; i < names.size(); ++i) want[names[i]] = i;
   std::vector<Image> images;
@@ -817,7 +930,11 @@ bool pictures_in(const char* dictionary, const std::vector<std::string>& names, 
 bool load() {
   std::lock_guard<std::mutex> lock(g_lock);
   if (g_ready) return true;
-  if (!read_dictionaries()) return false;
+  if (!g_russian_labels || g_english) {
+    LOGI("game text: using Unicode menu lettering");
+    g_ready = true;
+    return true;
+  }
   const size_t n_options = sizeof(kSources) / sizeof(kSources[0]);
   const size_t n_menu = sizeof(kMenuSources) / sizeof(kMenuSources[0]);
   const size_t n_story = sizeof(kStorySources) / sizeof(kStorySources[0]);
@@ -888,7 +1005,8 @@ std::string letters() {
 
 bool compose(const std::string& utf8, Bitmap& out, int margin, Style style) {
   std::lock_guard<std::mutex> lock(g_lock);
-  if (!g_ready) return false;
+  if (!g_ready || utf8.size() > 1024) return false;
+  if (!g_russian_labels || g_english) return system_text(utf8, out, margin, style, false);
   const Font& font = g_fonts[(int)style];
   std::vector<uint32_t> text = codepoints(utf8);
   // Layout: where each letter's white body starts.
@@ -900,7 +1018,7 @@ bool compose(const std::string& utf8, Bitmap& out, int margin, Style style) {
       continue;
     }
     auto it = font.glyphs.find(text[i]);
-    if (it == font.glyphs.end()) return false;
+    if (it == font.glyphs.end()) return system_text(utf8, out, margin, style, false);
     const Glyph& g = it->second;
     placed.push_back({&g, cursor});
     cursor += (g.body1 - g.body0) + font.gap;

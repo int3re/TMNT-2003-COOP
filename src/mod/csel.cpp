@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "common/log.h"
+#include "mod/game_text.h"
 #include "common/net.h"
 #include "mod/costume.h"
 #include "mod/main_menu.h"
@@ -23,6 +24,8 @@
 
 namespace csel {
 namespace {
+
+using game_text::tr;
 
 // Character select update (0x495881), a task callback: void(CharSelect*).
 constexpr const char* kUpdateSig =
@@ -274,10 +277,11 @@ Taken costume_step(uint8_t* cs, int state) {
   repeated = 0;
   if (g_step) {
     native_menu::Prompt p;
-    p.title = "КОСТЮМ";
+    p.title = tr("КОСТЮМ", "COSTUME");
     p.count = std::to_string(c + 1) + " / " + std::to_string(costume::kCount);
     p.value = costume::name(c);
-    p.hint = "ВЛЕВО / ВПРАВО - ДРУГОЙ|ВЫБРАТЬ - ДАЛЬШЕ|ОТМЕНА - НАЗАД";
+    p.hint = tr("ВЛЕВО / ВПРАВО - ДРУГОЙ|ВЫБРАТЬ - ДАЛЬШЕ|ОТМЕНА - НАЗАД",
+                "LEFT / RIGHT - CHANGE|SELECT - CONTINUE|CANCEL - BACK");
     p.rgb = nametags::mask_rgb(value);
     native_menu::show_prompt(p);
   }

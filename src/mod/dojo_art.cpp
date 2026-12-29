@@ -26,7 +26,6 @@ constexpr int kX0 = 282, kX1 = 724, kY0 = 688, kY1 = 750;
 constexpr int kReach = 14;         // how far above and below the box the ground is looked for
 constexpr float kScale = 1.5f;     // the option labels' letters (caps 24 texels) at the old line's size
 constexpr int kMiddleX = 520, kMiddleY = 718;
-constexpr const char* kLine = "ДЛЯ ВСЕЙ КОМАНДЫ";
 constexpr int kMargin = 16;
 
 game_text::Bitmap g_bitmaps[3];
@@ -103,6 +102,7 @@ void make() {
   }
   // (the labels' letters are read at the game's start, maybe after this thread began)
   game_text::Bitmap line;
+  const char* kLine = game_text::tr("ДЛЯ ВСЕЙ КОМАНДЫ", "WHOLE TEAM");
   bool have = false;
   for (int i = 0; i < 40 && !have; ++i) {
     have = game_text::compose(kLine, line, kMargin, game_text::Style::Options) && line.w > 0 && line.h > 0;
@@ -120,7 +120,7 @@ void make() {
     g_bitmaps[i] = std::move(got[i]);
   }
   g_ready = 1;
-  LOGI("dojo: in a game together the three title cards say \"ДЛЯ ВСЕЙ КОМАНДЫ\" (the game's: \"Только для Игрока 1\")");
+  LOGI("dojo: team title cards ready (%s)", kLine);
 }
 
 IDirect3DTexture9* texture(int i) {

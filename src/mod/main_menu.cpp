@@ -584,7 +584,8 @@ void install(const Config& cfg) {
       bool ok = game_text::load(), own = ok && game_text::compose(text, g_bitmap, 4, game_text::Style::MainMenu);
       ok = own || (ok && game_text::compose(text, g_bitmap));
       g_letter_scale = own ? 1.0f : kOptionLetters;
-      g_save_ready = ok && game_text::compose("ЗАПИСЬ", g_save_bitmap, 4, game_text::Style::MainMenu);
+      g_save_ready = ok && game_text::russian_labels() && !game_text::english() &&
+                     game_text::compose("ЗАПИСЬ", g_save_bitmap, 4, game_text::Style::MainMenu);
       if (g_save_ready.load()) LOGI("main menu: ЗАПИСЬ in the other items' letters (%dx%d)", g_save_bitmap.w, g_save_bitmap.h);
       // The items' letters as high as the story's.
       int story = game_text::white_rows("menu_moj_story");
@@ -598,7 +599,7 @@ void install(const Config& cfg) {
       }
       g_picture = ok ? 1 : -1;
       if (ok)
-        LOGI("main menu: item label \"%s\" made of the game's %s letters (%dx%d)", text.c_str(),
+        LOGI("main menu: item label \"%s\" in %s style (%dx%d)", text.c_str(),
              own ? "main menu" : "option page", g_bitmap.w, g_bitmap.h);
       else
         LOGW("main menu: the game's letters are not available for \"%s\", label drawn by tmntnet", text.c_str());

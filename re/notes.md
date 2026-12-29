@@ -19,6 +19,25 @@ yet verified in a debugger.
 | arch | x86 (machine 0x14C), DllCharacteristics 0 (no ASLR/DEP opt-in) |
 | sections | `.text`, `_rwcseg`, `PSFD00`, `PSFD_I`, `PSFD_P`, `PSFD_B`, `.rdata`, `.data`, `_rwdseg`, `.rsrc` |
 
+### Additional profile verified in 0.17.0
+
+The English two-disc executable reported in #1 is also 2,150,400 bytes. Its SHA-256 is
+`f0821895d28bcc4559c3aca91faed833186c039e9492d82589fbb0784b95570d`. The binding table
+signature resolved to VA `0x0069F5F0` with image base `0x00400000` (RVA `0x29F5F0`).
+Two local copies joined a lockstep game, selected both characters and reached the stage map.
+This identifies one executable. The EU edition and `84b6827c…` from #2 remain unverified.
+
+The data language is independent of the executable. The Russian and English option and menu
+dictionaries have matching names and sizes, yet different words occupy the same images.
+FNV-1a fingerprints of the raw entries distinguish the layouts before any glyphs are cut.
+
+| Entry in TMNT.DAT | Russian | English |
+|---|---|---|
+| `option_pc.txd` | `6148AEEE` | `AD2BB485` |
+| `menu_pc.txd` | `EFBACB76` | `A0FC5B09` |
+| `font.met` | `A4A3CAC8` | `22C62579` |
+| `chrsel_sl_pc.txd` | `5CCCC0AA` | `062137F9` |
+
 ## 2. Imports (static)
 
 - `d3d9.dll`: `Direct3DCreate9`

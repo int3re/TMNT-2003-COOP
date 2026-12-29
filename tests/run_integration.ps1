@@ -7,11 +7,11 @@ $dir = Join-Path $PSScriptRoot "..\build\tests\$Config"
 if (-not (Test-Path "$dir\tmnt.exe")) { Write-Error "build first: $dir\tmnt.exe missing"; exit 2 }
 
 $game = Start-Process -FilePath "$dir\tmnt.exe" -ArgumentList $Seconds -WorkingDirectory $dir `
-  -NoNewWindow -PassThru -RedirectStandardOutput "$dir\fake_game.out"
+  -WindowStyle Hidden -PassThru -RedirectStandardOutput "$dir\fake_game.out"
 Start-Sleep -Milliseconds 800
 $client = Start-Process -FilePath "$dir\client\tmntnet-client.exe" `
   -ArgumentList "--nogui", "--test", "--seconds", ($Seconds - 2) -WorkingDirectory "$dir\client" `
-  -NoNewWindow -PassThru -RedirectStandardOutput "$dir\client.out"
+  -WindowStyle Hidden -PassThru -RedirectStandardOutput "$dir\client.out"
 $game.WaitForExit()
 $client.WaitForExit()
 

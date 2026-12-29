@@ -4,12 +4,15 @@
 #include <cstdint>
 
 #include "common/log.h"
+#include "mod/game_text.h"
 #include "mod/four_players.h"
 #include "mod/lockstep.h"
 #include "mod/patch.h"
 
 namespace costume {
 namespace {
+
+using game_text::tr;
 
 // The game's costume code (TMNT.EXE bc49a82c..., re/notes.md §30):
 // - 0x404b45(player, character, costume): the story's players' record
@@ -72,8 +75,12 @@ bool ready() { return oFile != nullptr; }
 int worn(int character) { return picked(character); }
 
 const char* name(int index) {
-  static const char* const kNames[kCount] = {"ОБЫЧНЫЙ", "ОСОБЫЙ", "НОВОГОДНИЙ", "ХЭЛЛОУИН", "ОСОБЫЙ НОВОГОДНИЙ",
-                                             "ОСОБЫЙ ХЭЛЛОУИН"};
+  static const char* const kNames[kCount] = {tr("ОБЫЧНЫЙ", "STANDARD"),
+                                             tr("ОСОБЫЙ", "SPECIAL"),
+                                             tr("НОВОГОДНИЙ", "CHRISTMAS"),
+                                             tr("ХЭЛЛОУИН", "HALLOWEEN"),
+                                             tr("ОСОБЫЙ НОВОГОДНИЙ", "SPECIAL CHRISTMAS"),
+                                             tr("ОСОБЫЙ ХЭЛЛОУИН", "SPECIAL HALLOWEEN")};
   return kNames[std::clamp(index, 0, kCount - 1)];
 }
 

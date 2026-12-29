@@ -353,6 +353,7 @@ bool load_config(const std::wstring& path, Config& cfg) {
       cfg.extra_keys[x][i] = (v > 0 && v < 256) ? v : -1;
     }
   }
+  cfg.video_only = ini.get_int("mod", "video_only", 0) != 0;
   cfg.p2_binds_auto = ini.get("mod", "p2_binds", "auto") != "ini";
   if (ini.has("mod", "p2_keys")) {
     auto items = split_list(ini.get("mod", "p2_keys", ""));
@@ -451,6 +452,8 @@ bool load_config(const std::wstring& path, Config& cfg) {
 
   {
     cfg.debug_window = ini.get_int("ui", "debug_window", 0) != 0;
+    cfg.language = ini.get("ui", "language", "auto");
+    if (cfg.language != "ru" && cfg.language != "en") cfg.language = "auto";
     cfg.nametags = ini.get_int("ui", "nametags", 1) != 0;
     std::string label = ini.get("ui", "menu_label", "", /*lower=*/false);
     // "NETWORK" was the default before 0.6: keep upgraded inis on the new one.

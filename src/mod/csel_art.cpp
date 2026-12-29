@@ -112,7 +112,9 @@ void draw_digit(game_text::Bitmap& b, char c, float x0, float top, float height,
 // a 3.7-texel black stroke on the white of the tag.
 constexpr int kLabelW = 1024, kLabelH = 256, kTagW = 256, kTagH = 64;
 
-void label(const game_text::Bitmap& two, char c, Rgb glow, game_text::Bitmap& out) {
+// In the English artwork the R in PLAYER ends at x=675. The plate
+// and the small tag also have their digits further to the right.
+void label(const game_text::Bitmap& two, char c, Rgb glow, game_text::Bitmap& out, bool en) {
   out = two;
   for (uint32_t& p : out.bgra) {  // the glow had no green: green is how white a texel is
     float t = ((p >> 8) & 255) / 255.0f;
@@ -120,30 +122,32 @@ void label(const game_text::Bitmap& two, char c, Rgb glow, game_text::Bitmap& ou
     p = (p & 0xFF000000u) | ch(glow.r) << 16 | ch(glow.g) << 8 | ch(glow.b);
   }
   for (int y = 0; y < out.h; ++y)  // away with the 2 and its glow
-    for (int x = 664; x < 800 && x < out.w; ++x) out.bgra[size_t(y) * out.w + x] &= 0x00FFFFFFu;
-  draw_digit(out, c, 676, 93, 76, 62, 0.139f, 12.5f, {255, 255, 255}, &glow, 70, 6.0f);
+    for (int x = en ? 680 : 664; x < 800 && x < out.w; ++x) out.bgra[size_t(y) * out.w + x] &= 0x00FFFFFFu;
+  draw_digit(out, c, en ? 686.f : 676.f, en ? 88.f : 93.f, en ? 84.f : 76.f, en ? 54.f : 62.f, 0.139f, 12.5f,
+             {255, 255, 255}, &glow, 70, 6.0f);
 }
 
 // csel_pl2 (256 x 256): "ИГРОК 2" over "ПОМОЩЬ", its 2 in x 182..202, y 50..73,
 // a 4.6-texel white stroke leaning 0.24 with a faint white glow.
 constexpr int kPlate = 256;
 
-void plate(const game_text::Bitmap& two, char c, game_text::Bitmap& out) {
+void plate(const game_text::Bitmap& two, char c, game_text::Bitmap& out, bool en) {
   out = two;
   for (int y = 40; y < 82; ++y)
-    for (int x = 176; x < 214; ++x) out.bgra[size_t(y) * out.w + x] &= 0x00FFFFFFu;
+    for (int x = en ? 194 : 176; x < (en ? 226 : 214); ++x) out.bgra[size_t(y) * out.w + x] &= 0x00FFFFFFu;
   Rgb white{255, 255, 255};
-  draw_digit(out, c, 182, 50, 23.5f, 18, 0.24f, 4.6f, white, &white, 25, 1.6f);
+  draw_digit(out, c, en ? 199.f : 182.f, en ? 48.f : 50.f, en ? 26.0f : 23.5f, 18, 0.24f, 4.6f, white, &white, 25, 1.6f);
 }
 
-void tag(const game_text::Bitmap& one, char c, game_text::Bitmap& out) {
+void tag(const game_text::Bitmap& one, char c, game_text::Bitmap& out, bool en) {
   out = one;
+  const int shift = en ? 8 : 0;
   for (int y = 19; y < 46 && y < out.h; ++y)  // away with the 1: the tag's white again
-    for (int x = (int)(182 - 0.27f * (y - 23)); x < 207 && x < out.w; ++x) {
+    for (int x = (int)(182 + shift - 0.27f * (y - 23)); x < (en ? 212 : 207) && x < out.w; ++x) {
       uint32_t& p = out.bgra[size_t(y) * out.w + x];
       if ((p >> 24) > 200) p = 0xFFFFFFFFu;
     }
-  draw_digit(out, c, 181.5f, 23, 18.5f, 12.5f, 0.27f, 3.7f, {0, 0, 0}, nullptr, 0, 1);
+  draw_digit(out, c, 181.5f + shift, 23, 18.5f, 12.5f, 0.27f, 3.7f, {0, 0, 0}, nullptr, 0, 1);
 }
 
 // --- the label's own texture ------------------------------------------------------
@@ -323,20 +327,23 @@ IDirect3DTexture9* name_texture(const std::string& utf8, int character) {
 void install() {
   std::thread([] {
     std::vector<game_text::Bitmap> got;
-    bool ok = game_text::pictures_in("chrsel_sl_pc.txd", {"csel_st_p2", "csel_selct", "csel_pl2"}, got) &&
+    uint32_t id = 0;
+    bool ok = game_text::pictures_in("chrsel_sl_pc.txd", {"csel_st_p2", "csel_selct", "csel_pl2"}, got, &id) &&
+              (id == 0x5CCCC0AA || id == 0x062137F9) &&
               got.size() == 3 && got[0].w == kLabelW && got[0].h == kLabelH && got[1].w == kTagW && got[1].h == kTagH &&
               got[2].w == kPlate && got[2].h == kPlate;
     if (ok) {
-      label(got[0], '3', {0, 170, 255}, g_bitmaps[0]);
-      label(got[0], '4', {255, 140, 0}, g_bitmaps[1]);
-      tag(got[1], '2', g_bitmaps[2]);
-      tag(got[1], '3', g_bitmaps[3]);
-      plate(got[2], '3', g_bitmaps[4]);
-      plate(got[2], '4', g_bitmaps[5]);
+      const bool en = id == 0x062137F9;
+      label(got[0], '3', {0, 170, 255}, g_bitmaps[0], en);
+      label(got[0], '4', {255, 140, 0}, g_bitmaps[1], en);
+      tag(got[1], '2', g_bitmaps[2], en);
+      tag(got[1], '3', g_bitmaps[3], en);
+      plate(got[2], '3', g_bitmaps[4], en);
+      plate(got[2], '4', g_bitmaps[5], en);
     }
     g_ready = ok ? 1 : -1;
     if (ok)
-      LOGI("char select: \"ИГРОК 3/4\" (banner, plate) and the tags \"ИГРОК 2/3\" made of the game's pictures");
+      LOGI("char select: player banners, plates and tags from dictionary %08X", id);
     else
       LOGW("char select: the game's pictures for players 3 and 4 are not available; theirs show as player 2's");
   }).detach();

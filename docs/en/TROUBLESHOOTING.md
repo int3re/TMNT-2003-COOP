@@ -19,11 +19,35 @@ the game.**
   process often cause false positives. Add the game folder to the exclusions.
 - `winmm.dll` is taken by another mod — see the [fallback loader](INSTALL.md#if-winmmdll-is-already-taken-by-another-mod).
 
-**`tmntnet.log` is there, but the СЕТЕВАЯ ИГРА item is not.** Most likely you have another
-version of `TMNT.EXE`: the mod looks for the places it needs in the code by signatures and, when
-it does not find one, turns the feature off instead of breaking the game. In the log these are
-the lines `signature … : 0 matches`. The settings are then available in the service window on F2.
-Attach the log to a [bug report](#how-to-report-a-bug).
+**The network item is missing or unreadable.** Update to 0.17.0 or later and look for
+**NETWORK** on the English main menu. To override the language of the mod's menu items, set
+`language=en` or `language=ru` under `[ui]` in `tmntnet.ini` and restart. If the item is still
+missing, check `tmntnet.log` for `game text:`, `compatibility:` and `video only:`.
+
+## Graphics only
+
+For a black screen before the first frame, or to play without networking, close the game
+and try these settings in the existing sections of `tmntnet.ini`.
+
+```ini
+[mod]
+video_only=1
+[video]
+display=borderless
+resolution=3840x2160
+anisotropy=16
+```
+
+On a slower GPU start with `resolution=desktop`. In this mode the mod skips Steam and
+networking and leaves input, audio and saves to the game. The mod menus and F2 are disabled.
+Set `video_only=0` to return to normal operation. If the log says
+`compatibility: unsupported gameplay layout`, this executable triggers graphics-only mode
+automatically. Available graphics features depend on the executable.
+
+If the game still hangs, wait 30 seconds and attach the new log to a
+[bug report](#how-to-report-a-bug). Keep any `tmnt.exe sha256`, `compatibility:`,
+`D3D9 device` and `watchdog:` lines. Redact personal paths, addresses and IDs.
+Please keep game files private.
 
 ## Launcher
 
@@ -118,7 +142,7 @@ PC.
 | The game does not fill the screen or is in the wrong resolution | **ПАРАМЕТРЫ ГРАФИКИ → РАЗРЕШЕНИЕ** (Resolution) and **ОКНО ИГРЫ** (Game window); or `resolution=` in `tmntnet.ini` |
 | You want it as in the original, 4:3 | **ШИРОКИЙ ФОРМАТ: ВЫКЛ** (Wide screen: off) |
 | The intro is too loud | **ПАРАМЕТРЫ → ОПЦИИ ЗВУКА → РОЛИКИ** (Options → Sound options → Movies), or skip it: **ЗАСТАВКА** (Intro) |
-| The gamepad does not work | The game sees only the gamepads connected before it was started |
+| The gamepad does not work | Connect it before launching. If Windows sees it and the log says `0 gamepad(s)`, open the game's Steam properties → Controller → Disable Steam Input, then restart the game |
 | The camera does not show what you want | **ПАРАМЕТРЫ → ДРУГИЕ ПАРАМЕТРЫ → КАМЕРА ПО СЕТИ** (Options → Other options → Camera in netplay): СВОЯ (Own) or КАК В ИГРЕ (As in the game) |
 | In a network game the names above the turtles get in the way | `nametags=0` in the `[ui]` section |
 
@@ -148,7 +172,7 @@ Useful lines:
 
 | Line | What it means |
 |---|---|
-| `tmntnet 0.16.0 (protocol v13)` | the version of the mod and of the protocol |
+| `tmntnet 0.17.0 (protocol v13)` | the version of the mod and of the protocol |
 | `lockstep: frame …, waited … ; 598 frames in 10000 ms; for player 2 … ms` | once every 10 seconds: how many frames were played (600 is full speed) and how long each player's buttons were waited for. The player who was waited for longer — that PC or the connection to it is what slows the game down |
 | `signature … : 0 matches` | the mod did not find a place in the game's code (another `TMNT.EXE`) |
 | `Steam ready`, `Steam lobby … created` | Steam is connected, the lobby is created |

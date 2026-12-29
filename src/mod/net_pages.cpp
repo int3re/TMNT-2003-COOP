@@ -9,6 +9,7 @@
 
 #include "common/joincode.h"
 #include "common/log.h"
+#include "mod/game_text.h"
 #include "common/net.h"
 #include "common/protocol.h"
 #include "mod/lockstep.h"
@@ -17,6 +18,8 @@
 
 namespace net_pages {
 namespace {
+
+using game_text::tr;
 
 Config g_cfg;
 int g_code = 0;  // which network adapter's join code is shown
@@ -86,16 +89,17 @@ native_menu::Panel players_panel() {
   using native_menu::PanelLine;
   HostStatus st = host_status();
   native_menu::Panel p;
-  p.title = "ИГРОКИ";
+  p.title = tr("ИГРОКИ", "PLAYERS");
   PanelLine line[4];
   for (int k = 0; k < 4; ++k) {
     line[k].number = std::to_string(k + 1);
-    line[k].state = "СВОБОДНО";
+    line[k].state = tr("СВОБОДНО", "OPEN");
     line[k].rgb = kGrey;
     line[k].free = true;
   }
   auto ready = [](PanelLine& l, bool said, bool own) {
-    l.state = own ? (said ? "ВЫ ГОТОВЫ" : "ВЫ НЕ ГОТОВЫ") : (said ? "ГОТОВ" : "НЕ ГОТОВ");
+    l.state = own ? (said ? tr("ВЫ ГОТОВЫ", "YOU ARE READY") : tr("ВЫ НЕ ГОТОВЫ", "NOT READY"))
+                  : (said ? tr("ГОТОВ", "READY") : tr("НЕ ГОТОВ", "NOT READY"));
     l.rgb = said ? kGreen : kAmber;
     l.icon = said ? native_menu::kIconTick : native_menu::kIconDots;
     l.pulse = !said;
@@ -111,7 +115,7 @@ native_menu::Panel players_panel() {
       l.free = false;
       l.name = short_name(names[k]);
       if (k == 0) {
-        l.state = st.away_up ? "ВЕДЕТ ИГРУ" : "ПОДКЛЮЧЕНИЕ";
+        l.state = st.away_up ? tr("ВЕДЕТ ИГРУ", "HOST") : tr("ПОДКЛЮЧЕНИЕ", "CONNECTING");
         l.rgb = st.away_up ? kBlue : kAmber;
         l.icon = st.away_up ? native_menu::kIconStar : native_menu::kIconDots;
         l.pulse = !st.away_up;
@@ -123,7 +127,7 @@ native_menu::Panel players_panel() {
   } else {
     line[0].free = false;
     line[0].name = short_name(st.name);
-    line[0].state = "ВЫ ВЕДЕТЕ ИГРУ";
+    line[0].state = tr("ВЫ ВЕДЕТЕ ИГРУ", "YOU ARE HOST");
     line[0].rgb = kBlue;
     line[0].icon = native_menu::kIconStar;
     line[0].own = true;
@@ -149,7 +153,7 @@ native_menu::Panel players_panel() {
 // game running first (only they can accept it).
 void open_invites() {
   native_menu::Page p;
-  p.title = "ПРИГЛАСИТЬ ДРУГА";
+  p.title = tr("ПРИГЛАСИТЬ ДРУГА", "INVITE FRIEND");
   HostStatus st = host_status();
   std::vector<lobby::Friend> friends = st.friends;
   std::stable_sort(friends.begin(), friends.end(),
@@ -168,7 +172,8 @@ void open_invites() {
       return playing ? 1 : 0;
     };
     r.text = [state] {
-      static const char* const kText[] = {"ИГРА ВЫКЛЮЧЕНА", "ИГРА ВКЛЮЧЕНА", "ПРИГЛАШЕН", "ПОДКЛЮЧЕН"};
+      static const char* const kText[] = {tr("ИГРА ВЫКЛЮЧЕНА", "NOT PLAYING"), tr("ИГРА ВКЛЮЧЕНА", "IN GAME"),
+                                          tr("ПРИГЛАШЕН", "INVITED"), tr("ПОДКЛЮЧЕН", "CONNECTED")};
       return std::string(kText[state()]);
     };
     r.text_rgb = [state] {
@@ -177,10 +182,12 @@ void open_invites() {
     };
     r.hint = [state] {
       static const char* const kHint[] = {
-          "ДРУГ ДОЛЖЕН ЗАПУСТИТЬ ИГРУ, ЗАТЕМ ПРИНЯТЬ ПРИГЛАШЕНИЕ В STEAM",
-          "ВЫБРАТЬ - ОТПРАВИТЬ ПРИГЛАШЕНИЕ. ДРУГ ПРИНИМАЕТ ЕГО В STEAM",
-          "ПРИГЛАШЕНИЕ ОТПРАВЛЕНО. ЖДЁМ, КОГДА ДРУГ ПРИМЕТ ЕГО В STEAM",
-          "ЭТОТ ИГРОК УЖЕ В ВАШЕЙ ИГРЕ"};
+          tr("ДРУГ ДОЛЖЕН ЗАПУСТИТЬ ИГРУ, ЗАТЕМ ПРИНЯТЬ ПРИГЛАШЕНИЕ В STEAM",
+             "YOUR FRIEND MUST LAUNCH THE GAME BEFORE ACCEPTING ON STEAM"),
+          tr("ВЫБРАТЬ - ОТПРАВИТЬ ПРИГЛАШЕНИЕ. ДРУГ ПРИНИМАЕТ ЕГО В STEAM", "CHOOSE TO SEND A STEAM INVITE"),
+          tr("ПРИГЛАШЕНИЕ ОТПРАВЛЕНО. ЖДЁМ, КОГДА ДРУГ ПРИМЕТ ЕГО В STEAM",
+             "INVITE SENT. WAITING FOR YOUR FRIEND TO ACCEPT"),
+          tr("ЭТОТ ИГРОК УЖЕ В ВАШЕЙ ИГРЕ", "THIS PLAYER IS ALREADY IN YOUR GAME")};
       return std::string(kHint[state()]);
     };
     r.action = [id, name, state] {
@@ -188,18 +195,18 @@ void open_invites() {
       if (std::find(g_invited.begin(), g_invited.end(), id) == g_invited.end()) g_invited.push_back(id);
       host_invite(id);
       LOGI("network page: Steam invite sent to %s", name.c_str());
-      native_menu::notify("ПРИГЛАШЕНИЕ ОТПРАВЛЕНО", name);
+      native_menu::notify(tr("ПРИГЛАШЕНИЕ ОТПРАВЛЕНО", "INVITE SENT"), name);
     };
     p.rows.push_back(r);
   }
   if (shown == 0) {
     native_menu::Row r;
-    r.label = "НЕТ ДРУЗЕЙ В СЕТИ";
+    r.label = tr("НЕТ ДРУЗЕЙ В СЕТИ", "NO FRIENDS ONLINE");
     r.selectable = false;
     p.rows.push_back(r);
-    p.ok_hint = "ДРУЗЬЯ ПОЯВЯТСЯ ЗДЕСЬ, КОГДА БУДУТ В СЕТИ STEAM";
+    p.ok_hint = tr("ДРУЗЬЯ ПОЯВЯТСЯ ЗДЕСЬ, КОГДА БУДУТ В СЕТИ STEAM", "FRIENDS WILL APPEAR HERE WHEN ONLINE ON STEAM");
   } else {
-    p.ok_hint = "НАЗАД, К ИГРОКАМ";
+    p.ok_hint = tr("НАЗАД, К ИГРОКАМ", "BACK TO PLAYERS");
   }
   native_menu::open(std::move(p));
 }
@@ -208,7 +215,7 @@ void open_invites() {
 // Once its session is set, the pages close and the page of that game opens.
 void open_games() {
   native_menu::Page p;
-  p.title = "ВОЙТИ К ДРУГУ";
+  p.title = tr("ВОЙТИ К ДРУГУ", "JOIN FRIEND");
   HostStatus st = host_status();
   size_t shown = std::min<size_t>(st.games.size(), 7);
   for (size_t i = 0; i < shown; ++i) {
@@ -217,10 +224,12 @@ void open_games() {
     std::string name = short_name(g.host.empty() ? g.name : g.host, 16);
     r.plain_label = name;
     bool playing = g.state == "ingame";
-    r.text = [playing] { return std::string(playing ? "УЖЕ ИГРАЕТ" : "ЖДЕТ ИГРОКОВ"); };
+    r.text = [playing] { return std::string(playing ? tr("УЖЕ ИГРАЕТ", "PLAYING") : tr("ЖДЕТ ИГРОКОВ", "IN LOBBY")); };
     r.text_rgb = [playing] { return playing ? kAmber : kGreen; };
-    r.hint = hint(playing ? "ДРУГ УЖЕ ИГРАЕТ: ВЫ ВОЙДЁТЕ, КОГДА ОН ВЕРНЁТСЯ В ГЛАВНОЕ МЕНЮ"
-                          : "ВЫБРАТЬ - ВОЙТИ В ИГРУ ДРУГА. ИГРУ ВЕДЁТ ОН, ЧЕРЕПАХА У ВАС СВОЯ");
+    r.hint = hint(playing ? tr("ДРУГ УЖЕ ИГРАЕТ: ВЫ ВОЙДЁТЕ, КОГДА ОН ВЕРНЁТСЯ В ГЛАВНОЕ МЕНЮ",
+                               "YOU WILL JOIN WHEN THE HOST RETURNS TO THE MAIN MENU")
+                          : tr("ВЫБРАТЬ - ВОЙТИ В ИГРУ ДРУГА. ИГРУ ВЕДЁТ ОН, ЧЕРЕПАХА У ВАС СВОЯ",
+                               "JOIN YOUR FRIEND AND CHOOSE YOUR OWN TURTLE"));
     uint64_t lobby_id = g.lobby;
     r.action = [lobby_id, name] {
       host_join(lobby_id);
@@ -230,24 +239,26 @@ void open_games() {
   }
   if (shown == 0) {
     native_menu::Row r;
-    r.label = "НЕТ ИГР ДРУЗЕЙ";
+    r.label = tr("НЕТ ИГР ДРУЗЕЙ", "NO GAMES FOUND");
     r.selectable = false;
     p.rows.push_back(r);
   }
   p.status = [] {
     HostStatus s = host_status();
-    if (s.away) return native_menu::Status{"ПОДКЛЮЧЕНИЕ", kAmber};
-    if (!s.away_error.empty()) return native_menu::Status{"НЕ УДАЛОСЬ ВОЙТИ", kAmber};
+    if (s.away) return native_menu::Status{tr("ПОДКЛЮЧЕНИЕ", "CONNECTING"), kAmber};
+    if (!s.away_error.empty()) return native_menu::Status{tr("НЕ УДАЛОСЬ ВОЙТИ", "COULD NOT JOIN"), kAmber};
     return native_menu::Status{};
   };
-  p.ok_hint = shown ? "НАЗАД, К ИГРОКАМ" : "ИГРА ДРУГА ПОЯВИТСЯ ЗДЕСЬ, КОГДА ОН ЗАПУСТИТ ИГРУ С МОДОМ";
+  p.ok_hint = shown ? tr("НАЗАД, К ИГРОКАМ", "BACK TO PLAYERS")
+                    : tr("ИГРА ДРУГА ПОЯВИТСЯ ЗДЕСЬ, КОГДА ОН ЗАПУСТИТ ИГРУ С МОДОМ",
+                         "GAMES APPEAR WHEN FRIENDS LAUNCH THE GAME WITH THE MOD");
   native_menu::open(std::move(p));
 }
 
 // Our guests: decide removes one.
 void open_kick() {
   native_menu::Page p;
-  p.title = "ВЫГНАТЬ ИГРОКА";
+  p.title = tr("ВЫГНАТЬ ИГРОКА", "KICK PLAYER");
   HostStatus st = host_status();
   for (const HostStatus::Guest& g : st.guests) {
     native_menu::Row r;
@@ -259,14 +270,14 @@ void open_kick() {
         if (o.player == player && o.name == name) return true;
       return false;
     };
-    r.hint = hint("ВЫБРАТЬ - УБРАТЬ ЭТОГО ИГРОКА ИЗ ВАШЕЙ ИГРЫ");
+    r.hint = hint(tr("ВЫБРАТЬ - УБРАТЬ ЭТОГО ИГРОКА ИЗ ВАШЕЙ ИГРЫ", "REMOVE THIS PLAYER FROM YOUR GAME"));
     r.action = [player] {
       host_kick(player);
       native_menu::back();
     };
     p.rows.push_back(r);
   }
-  p.ok_hint = "НАЗАД, НИКОГО НЕ ВЫГОНЯТЬ";
+  p.ok_hint = tr("НАЗАД, НИКОГО НЕ ВЫГОНЯТЬ", "GO BACK WITHOUT REMOVING ANYONE");
   native_menu::open(std::move(p));
 }
 
@@ -274,9 +285,9 @@ void open_kick() {
 // lobby's ID (decide copies them).
 void open_codes() {
   native_menu::Page p;
-  p.title = "КОДЫ";
+  p.title = tr("КОДЫ", "JOIN CODES");
   native_menu::Row code;
-  code.label = "КОД";
+  code.label = tr("КОД", "CODE");
   code.text = [] {
     std::vector<std::string> c = join_codes();
     return c.empty() ? std::string("-") : c[pick(c.size())];
@@ -286,36 +297,36 @@ void open_codes() {
   code.set = [](int v) { g_code += v - 1; };
   code.action = [] {
     std::vector<std::string> c = join_codes();
-    if (!c.empty()) copy_to_clipboard(c[pick(c.size())], "КОД СКОПИРОВАН");
+    if (!c.empty()) copy_to_clipboard(c[pick(c.size())], tr("КОД СКОПИРОВАН", "CODE COPIED"));
   };
-  code.hint = hint("КОД ЭТОГО ПК В СЕТИ (LAN, VPN). ВЫБРАТЬ - СКОПИРОВАТЬ");
+  code.hint = hint(tr("КОД ЭТОГО ПК В СЕТИ (LAN, VPN). ВЫБРАТЬ - СКОПИРОВАТЬ", "YOUR LAN OR VPN CODE. SELECT TO COPY"));
   p.rows.push_back(code);
   HostStatus st = host_status();
   if (st.steam) {
     native_menu::Row steam;
-    steam.label = "СТИМ";
+    steam.label = tr("СТИМ", "STEAM");
     std::string name = latin(st.steam_name);
     steam.text = [name] { return name; };
     steam.action = [] {
       HostStatus s = host_status();
-      if (s.steam_id) copy_to_clipboard(std::to_string(s.steam_id), "СКОПИРОВАНО");
+      if (s.steam_id) copy_to_clipboard(std::to_string(s.steam_id), tr("СКОПИРОВАНО", "COPIED"));
     };
-    steam.hint = hint("ВАШ STEAM ID. ВЫБРАТЬ - СКОПИРОВАТЬ");
+    steam.hint = hint(tr("ВАШ STEAM ID. ВЫБРАТЬ - СКОПИРОВАТЬ", "YOUR STEAM ID. SELECT TO COPY"));
     p.rows.push_back(steam);
     native_menu::Row lobby;
-    lobby.label = "ЛОББИ";
+    lobby.label = tr("ЛОББИ", "LOBBY");
     lobby.text = [] {
       HostStatus s = host_status();
       return s.lobby_id ? std::to_string(s.lobby_id) : std::string("...");
     };
     lobby.action = [] {
       HostStatus s = host_status();
-      if (s.lobby_id) copy_to_clipboard(std::to_string(s.lobby_id), "СКОПИРОВАНО");
+      if (s.lobby_id) copy_to_clipboard(std::to_string(s.lobby_id), tr("СКОПИРОВАНО", "COPIED"));
     };
-    lobby.hint = hint("НОМЕР ВАШЕГО ЛОББИ STEAM. ВЫБРАТЬ - СКОПИРОВАТЬ");
+    lobby.hint = hint(tr("НОМЕР ВАШЕГО ЛОББИ STEAM. ВЫБРАТЬ - СКОПИРОВАТЬ", "YOUR STEAM LOBBY ID. SELECT TO COPY"));
     p.rows.push_back(lobby);
   }
-  p.ok_hint = "НАЗАД, К ИГРОКАМ";
+  p.ok_hint = tr("НАЗАД, К ИГРОКАМ", "BACK TO PLAYERS");
   native_menu::open(std::move(p));
 }
 
@@ -325,23 +336,27 @@ void open_codes() {
 native_menu::Page host_page() {
   lockstep::host_autostart(0);  // (a start planned before and not begun: not any more)
   native_menu::Page p;
-  p.title = "СЕТЕВАЯ ИГРА";
+  p.title = tr("СЕТЕВАЯ ИГРА", "NETWORK");
   p.panel = players_panel;
   p.status = [] {
     HostStatus s = host_status();
-    if (!s.running) return native_menu::Status{"НЕТ СЕТИ", kAmber};
+    if (!s.running) return native_menu::Status{tr("НЕТ СЕТИ", "OFFLINE"), kAmber};
+    if (s.guests.empty() && !g_cfg.steam_wanted())
+      return native_menu::Status{tr("ИГРА ПО АДРЕСУ", "LAN / IP GAME"), kWhite};
     if (s.guests.empty())
-      return s.steam ? native_menu::Status{"ПРИГЛАСИТЕ ДРУЗЕЙ", kWhite} : native_menu::Status{"ЗАПУСТИТЕ СТИМ", kAmber};
-    if (!all_ready(s)) return native_menu::Status{"ЖДЕМ ГОТОВНОСТИ ИГРОКОВ", kAmber};
-    return native_menu::Status{"ВСЕ ГОТОВЫ - НАЧИНАЙТЕ ИГРУ", kGreen};
+      return s.steam ? native_menu::Status{tr("ПРИГЛАСИТЕ ДРУЗЕЙ", "INVITE YOUR FRIENDS"), kWhite}
+                     : native_menu::Status{tr("ЗАПУСТИТЕ СТИМ", "START STEAM FOR INVITES"), kAmber};
+    if (!all_ready(s))
+      return native_menu::Status{tr("ЖДЕМ ГОТОВНОСТИ ИГРОКОВ", "WAITING FOR PLAYERS TO GET READY"), kAmber};
+    return native_menu::Status{tr("ВСЕ ГОТОВЫ - НАЧИНАЙТЕ ИГРУ", "ALL READY - START THE GAME"), kGreen};
   };
-  p.ok_hint = "НАЗАД В ГЛАВНОЕ МЕНЮ. ИГРОКИ ОСТАЮТСЯ ПОДКЛЮЧЕНЫ";
+  p.ok_hint = tr("НАЗАД В ГЛАВНОЕ МЕНЮ. ИГРОКИ ОСТАЮТСЯ ПОДКЛЮЧЕНЫ", "BACK TO MAIN MENU. PLAYERS STAY CONNECTED");
   HostStatus st = host_status();
-  p.first = st.guests.empty() ? 1 : 0;  // (nobody yet: on ПРИГЛАСИТЬ ДРУГА)
+  p.first = st.guests.empty() ? (g_cfg.steam_wanted() ? 1 : 3) : 0;
   auto dim_without_steam = [] { return host_status().steam ? kWhite : kGrey; };
 
   native_menu::Row start;
-  start.label = "НАЧАТЬ ИГРУ";
+  start.label = tr("НАЧАТЬ ИГРУ", "START GAME");
   start.label_rgb = [] {
     HostStatus s = host_status();
     if (s.guests.empty() || !all_ready(s)) return kGrey;
@@ -352,18 +367,20 @@ native_menu::Page host_page() {
   };
   start.hint = [] {
     HostStatus s = host_status();
-    return std::string(s.guests.empty()  ? "СНАЧАЛА ПРИГЛАСИТЕ ДРУЗЕЙ"
-                       : !all_ready(s)   ? "ИГРА НАЧНЁТСЯ, КОГДА ВСЕ ИГРОКИ НАЖМУТ ГОТОВ"
-                                         : "СЮЖЕТ ДЛЯ ВСЕЙ КОМАНДЫ. ЧЕРЕПАХУ КАЖДЫЙ ВЫБИРАЕТ САМ");
+    return std::string(s.guests.empty() ? tr("СНАЧАЛА ПРИГЛАСИТЕ ДРУЗЕЙ", "INVITE FRIENDS FIRST")
+                       : !all_ready(s)
+                           ? tr("ИГРА НАЧНЁТСЯ, КОГДА ВСЕ ИГРОКИ НАЖМУТ ГОТОВ", "ALL PLAYERS MUST BE READY TO START")
+                           : tr("СЮЖЕТ ДЛЯ ВСЕЙ КОМАНДЫ. ЧЕРЕПАХУ КАЖДЫЙ ВЫБИРАЕТ САМ",
+                                "START STORY MODE. EVERYONE PICKS THEIR OWN TURTLE"));
   };
   start.action = [] {
     HostStatus s = host_status();
     if (s.guests.empty()) {
-      native_menu::notify("НЕТ ИГРОКОВ");
+      native_menu::notify(tr("НЕТ ИГРОКОВ", "NO PLAYERS"));
       return;
     }
     if (!all_ready(s)) {
-      native_menu::notify("НЕ ВСЕ ГОТОВЫ");
+      native_menu::notify(tr("НЕ ВСЕ ГОТОВЫ", "PLAYERS NOT READY"));
       return;
     }
     int players = 1;
@@ -374,53 +391,62 @@ native_menu::Page host_page() {
   p.rows.push_back(start);
 
   native_menu::Row invite;
-  invite.label = "ПРИГЛАСИТЬ ДРУГА";
+  invite.label = tr("ПРИГЛАСИТЬ ДРУГА", "INVITE FRIEND");
   invite.label_rgb = dim_without_steam;
   invite.hint = [] {
-    return std::string(host_status().steam ? "ДРУГ ПОЛУЧИТ ПРИГЛАШЕНИЕ В STEAM. МОЖНО ПОЗВАТЬ ДО ТРЁХ ДРУЗЕЙ"
-                                           : "STEAM НЕ ЗАПУЩЕН. ЗАПУСТИТЕ ЕГО - ПРИГЛАШЕНИЯ ЗАРАБОТАЮТ САМИ");
+    if (!g_cfg.steam_wanted())
+      return std::string(tr("ВКЛЮЧИТЕ STEAM В TMNTNET.INI", "SET TRANSPORT TO AUTO IN TMNTNET.INI FOR STEAM"));
+    return std::string(host_status().steam ? tr("ДРУГ ПОЛУЧИТ ПРИГЛАШЕНИЕ В STEAM. МОЖНО ПОЗВАТЬ ДО ТРЁХ ДРУЗЕЙ",
+                                                "INVITE UP TO THREE FRIENDS ON STEAM")
+                                           : tr("STEAM НЕ ЗАПУЩЕН. ЗАПУСТИТЕ ЕГО - ПРИГЛАШЕНИЯ ЗАРАБОТАЮТ САМИ",
+                                                "START STEAM TO SEND INVITES"));
   };
   invite.action = [] {
     if (host_status().steam)
       open_invites();
     else
-      native_menu::notify("СТИМ ВЫКЛЮЧЕН");
+      native_menu::notify(tr("СТИМ ВЫКЛЮЧЕН", "STEAM OFFLINE"));
   };
   p.rows.push_back(invite);
 
   native_menu::Row games;
-  games.label = "ВОЙТИ К ДРУГУ";
+  games.label = tr("ВОЙТИ К ДРУГУ", "JOIN FRIEND");
   games.label_rgb = [] {
     HostStatus s = host_status();
     return s.steam && s.guests.empty() ? kWhite : kGrey;
   };
   games.hint = [] {
+    if (!g_cfg.steam_wanted())
+      return std::string(tr("ВКЛЮЧИТЕ STEAM В TMNTNET.INI", "SET TRANSPORT TO AUTO IN TMNTNET.INI FOR STEAM"));
     HostStatus s = host_status();
-    return std::string(!s.steam            ? "STEAM НЕ ЗАПУЩЕН. ЗАПУСТИТЕ ЕГО - ИГРЫ ДРУЗЕЙ ПОЯВЯТСЯ САМИ"
-                       : !s.guests.empty() ? "У ВАС УЖЕ ЕСТЬ ИГРОКИ. СНАЧАЛА ОТКЛЮЧИТЕ ИХ"
-                                           : "ИГРАТЬ В ИГРЕ ДРУГА, А НЕ В СВОЕЙ. ИГРУ ВЕДЁТ ОН");
+    return std::string(!s.steam ? tr("STEAM НЕ ЗАПУЩЕН. ЗАПУСТИТЕ ЕГО - ИГРЫ ДРУЗЕЙ ПОЯВЯТСЯ САМИ",
+                                     "START STEAM TO SEE GAMES HOSTED BY FRIENDS")
+                       : !s.guests.empty()
+                           ? tr("У ВАС УЖЕ ЕСТЬ ИГРОКИ. СНАЧАЛА ОТКЛЮЧИТЕ ИХ", "DISCONNECT YOUR GUESTS FIRST")
+                           : tr("ИГРАТЬ В ИГРЕ ДРУГА, А НЕ В СВОЕЙ. ИГРУ ВЕДЁТ ОН", "JOIN A GAME HOSTED BY A FRIEND"));
   };
   games.action = [] {
     HostStatus s = host_status();
     if (!s.steam)
-      native_menu::notify("СТИМ ВЫКЛЮЧЕН");
+      native_menu::notify(tr("СТИМ ВЫКЛЮЧЕН", "STEAM OFFLINE"));
     else if (!s.guests.empty())
-      native_menu::notify("СНАЧАЛА ОТКЛЮЧИТЕ ИГРОКОВ");
+      native_menu::notify(tr("СНАЧАЛА ОТКЛЮЧИТЕ ИГРОКОВ", "DISCONNECT GUESTS FIRST"));
     else
       open_games();
   };
   p.rows.push_back(games);
 
   native_menu::Row codes;
-  codes.label = "КОДЫ";
-  codes.hint = hint("ДЛЯ ВХОДА БЕЗ ПРИГЛАШЕНИЯ: КОД СЕТИ, STEAM ID, НОМЕР ЛОББИ");
+  codes.label = tr("КОДЫ", "JOIN CODES");
+  codes.hint = hint(tr("ДЛЯ ВХОДА БЕЗ ПРИГЛАШЕНИЯ: КОД СЕТИ, STEAM ID, НОМЕР ЛОББИ",
+                       "JOIN WITHOUT AN INVITE VIA LAN CODE, STEAM ID OR LOBBY ID"));
   codes.action = [] { open_codes(); };
   p.rows.push_back(codes);
 
   native_menu::Row out;
-  out.label = "ВЫГНАТЬ ИГРОКА";
+  out.label = tr("ВЫГНАТЬ ИГРОКА", "KICK PLAYER");
   out.shown = [] { return !host_status().guests.empty(); };
-  out.hint = hint("УБРАТЬ ИГРОКА ИЗ ВАШЕЙ ИГРЫ");
+  out.hint = hint(tr("УБРАТЬ ИГРОКА ИЗ ВАШЕЙ ИГРЫ", "REMOVE A PLAYER FROM YOUR GAME"));
   out.action = [] { open_kick(); };
   p.rows.push_back(out);
   return p;
@@ -431,33 +457,39 @@ native_menu::Page host_page() {
 // said it and the host starts), leave.
 native_menu::Page guest_page() {
   native_menu::Page p;
-  p.title = "СЕТЕВАЯ ИГРА";
+  p.title = tr("СЕТЕВАЯ ИГРА", "NETWORK");
   p.panel = players_panel;
   p.status = [] {
     HostStatus s = host_status();
-    if (!s.away_up) return native_menu::Status{"ПОДКЛЮЧЕНИЕ", kAmber};
-    if (!lockstep::player_ready()) return native_menu::Status{"ЖДЕМ ВАШЕЙ ГОТОВНОСТИ", kAmber};
-    return native_menu::Status{"ЖДЕМ НАЧАЛА ИГРЫ", kGreen};
+    if (!s.away_up) return native_menu::Status{tr("ПОДКЛЮЧЕНИЕ", "CONNECTING"), kAmber};
+    if (!lockstep::player_ready())
+      return native_menu::Status{tr("ЖДЕМ ВАШЕЙ ГОТОВНОСТИ", "SELECT READY WHEN YOU ARE READY"), kAmber};
+    return native_menu::Status{tr("ЖДЕМ НАЧАЛА ИГРЫ", "WAITING FOR THE HOST"), kGreen};
   };
-  p.ok_hint = "НАЗАД В ГЛАВНОЕ МЕНЮ. ВЫ ОСТАЁТЕСЬ В ИГРЕ ДРУГА";
+  p.ok_hint = tr("НАЗАД В ГЛАВНОЕ МЕНЮ. ВЫ ОСТАЁТЕСЬ В ИГРЕ ДРУГА", "BACK TO MAIN MENU. YOU STAY CONNECTED");
 
   native_menu::Row ready;
-  ready.label_fn = [] { return std::string(lockstep::player_ready() ? "Я НЕ ГОТОВ" : "Я ГОТОВ"); };
+  ready.label_fn = [] {
+    return std::string(lockstep::player_ready() ? tr("Я НЕ ГОТОВ", "NOT READY") : tr("Я ГОТОВ", "READY"));
+  };
   ready.label_rgb = [] { return lockstep::player_ready() ? kWhite : kGreen; };
   ready.hint = [] {
-    return std::string(lockstep::player_ready() ? "ВЫ ГОТОВЫ: ЖДИТЕ, ИГРУ НАЧНЁТ ВЕДУЩИЙ. ВЫБРАТЬ - ОТМЕНИТЬ ГОТОВНОСТЬ"
-                                                : "ВЫБЕРИТЕ, КОГДА ГОТОВЫ ИГРАТЬ. ИГРУ НАЧИНАЕТ ВЕДУЩИЙ");
+    return std::string(lockstep::player_ready()
+                           ? tr("ВЫ ГОТОВЫ: ЖДИТЕ, ИГРУ НАЧНЁТ ВЕДУЩИЙ. ВЫБРАТЬ - ОТМЕНИТЬ ГОТОВНОСТЬ",
+                                "WAITING FOR THE HOST. SELECT TO CANCEL READY")
+                           : tr("ВЫБЕРИТЕ, КОГДА ГОТОВЫ ИГРАТЬ. ИГРУ НАЧИНАЕТ ВЕДУЩИЙ",
+                                "SELECT WHEN READY. THE HOST STARTS THE GAME"));
   };
   ready.action = [] { lockstep::set_player_ready(!lockstep::player_ready()); };
   p.rows.push_back(ready);
 
   native_menu::Row out;
-  out.label = "ОТКЛЮЧИТЬСЯ";
-  out.hint = hint("ВЫЙТИ ИЗ ИГРЫ ДРУГА И ВЕРНУТЬСЯ В СВОЮ");
+  out.label = tr("ОТКЛЮЧИТЬСЯ", "DISCONNECT");
+  out.hint = hint(tr("ВЫЙТИ ИЗ ИГРЫ ДРУГА И ВЕРНУТЬСЯ В СВОЮ", "LEAVE THIS GAME AND RETURN TO YOUR OWN"));
   out.action = [] {
     lockstep::set_player_ready(false);
     host_leave();
-    native_menu::notify("ОТКЛЮЧЕНО");
+    native_menu::notify(tr("ОТКЛЮЧЕНО", "DISCONNECTED"));
     if (!native_menu::replace(host_page())) native_menu::close_all();  // (our own game's page again)
   };
   p.rows.push_back(out);
@@ -468,16 +500,18 @@ native_menu::Page guest_page() {
 // link is; nothing to set here.
 void open_client_page() {
   native_menu::Page p;
-  p.title = "СЕТЕВАЯ ИГРА";
+  p.title = tr("СЕТЕВАЯ ИГРА", "NETWORK");
   native_menu::Row r;
-  r.label = "ИГРА ПО АДРЕСУ";
+  r.label = tr("ИГРА ПО АДРЕСУ", "DIRECT IP");
   r.selectable = false;
   p.rows.push_back(r);
   p.status = [] {
-    return lockstep::state() == lockstep::State::Off ? native_menu::Status{"ПОДКЛЮЧЕНИЕ", kAmber}
-                                                     : native_menu::Status{"ЖДЕМ НАЧАЛА ИГРЫ", kGreen};
+    return lockstep::state() == lockstep::State::Off
+               ? native_menu::Status{tr("ПОДКЛЮЧЕНИЕ", "CONNECTING"), kAmber}
+               : native_menu::Status{tr("ЖДЕМ НАЧАЛА ИГРЫ", "WAITING FOR THE HOST"), kGreen};
   };
-  p.ok_hint = "ИГРА ПОДКЛЮЧАЕТСЯ К АДРЕСУ ИЗ TMNTNET.INI (ROLE=CLIENT, PEER=)";
+  p.ok_hint =
+      tr("ИГРА ПОДКЛЮЧАЕТСЯ К АДРЕСУ ИЗ TMNTNET.INI (ROLE=CLIENT, PEER=)", "CONNECTING TO THE ADDRESS IN TMNTNET.INI");
   native_menu::open(std::move(p));
 }
 
@@ -503,7 +537,7 @@ void open_network(int by_slot) {
     bool host = g_cfg.is_host() && !st.away;
     if (!host || by_slot != 0) {
       // (a guest's own decide: it says so; the other PCs' decide: nothing here)
-      if (!host && by_slot != 0) native_menu::notify("ИДЁТ СЕТЕВАЯ ИГРА");
+      if (!host && by_slot != 0) native_menu::notify(tr("ИДЁТ СЕТЕВАЯ ИГРА", "ONLINE GAME IN PROGRESS"));
       return;
     }
     lockstep::net_set_again("the host opened its network page: set again when it closes");

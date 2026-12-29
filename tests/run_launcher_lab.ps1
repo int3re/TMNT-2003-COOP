@@ -66,7 +66,7 @@ function Run-Launcher([string]$name, [string[]]$presses, [int]$after, [string[]]
   @("[launcher]", "game_dir=$game", "base=$base", "proxy=none", "no_play=1", "auto_self=$auto") | Out-File $iniFile -Encoding Unicode
   $a = @("/ini", "`"$iniFile`"", "/log", "`"$log`"", "/snap", "`"$(Join-Path $shots "$name.png")`"", "/after", "$after") + $more
   foreach ($p in $presses) { $a += @("/do", $p) }
-  $proc = Start-Process $mine -ArgumentList $a -PassThru
+  $proc = Start-Process -WindowStyle Hidden $mine -ArgumentList $a -PassThru
   if (-not $proc.WaitForExit($after + 30000)) { Stop-Process -Id $proc.Id -Force; "   $name : the launcher did not end by itself" }
   if (Test-Path $log) { return (Get-Content $log -Raw -Encoding UTF8) } else { return "" }
 }
@@ -199,7 +199,7 @@ try {
   "7. the game is running: the install waits"
   Start-Server @("--version", "9.9.9", "--no-launcher")
   "[launcher]", "check_at_start=0", "no_play=1" | Out-File (Join-Path $Work "game.ini") -Encoding Unicode
-  $fake = Start-Process (Join-Path $game "TMNT.EXE") -ArgumentList @("/ini", "`"$(Join-Path $Work 'game.ini')`"", "/snap", "`"$(Join-Path $Work 'game.png')`"", "/after", "7000") -PassThru
+  $fake = Start-Process -WindowStyle Hidden (Join-Path $game "TMNT.EXE") -ArgumentList @("/ini", "`"$(Join-Path $Work 'game.ini')`"", "/snap", "`"$(Join-Path $Work 'game.png')`"", "/after", "7000") -PassThru
   $log = Run-Launcher "07-wait" @("primary@2000") 14000
   $fake.WaitForExit(15000) | Out-Null
   Check "it waits for the game" ($log -match "job: the game is running, waiting")
@@ -298,7 +298,7 @@ try {
   Check "and savesetting.dat" ((Get-FileHash $save).Hash -eq (Get-FileHash $save0).Hash)
 
   "17. the game is running: its settings are shown, not changed"
-  $fake = Start-Process (Join-Path $game "TMNT.EXE") -ArgumentList @("/ini", "`"$(Join-Path $Work 'game.ini')`"", "/snap", "`"$(Join-Path $Work 'game2.png')`"", "/after", "8000") -PassThru
+  $fake = Start-Process -WindowStyle Hidden (Join-Path $game "TMNT.EXE") -ArgumentList @("/ini", "`"$(Join-Path $Work 'game.ini')`"", "/snap", "`"$(Join-Path $Work 'game2.png')`"", "/after", "8000") -PassThru
   $log = Run-Launcher "17-running" @("settings@1500", "tab_graphics@1800", "display.next@2200", "reset@2500", "tab_sound@2800", "music.b0@3100",
                                      "tab_controls@3400", "key.jump@3700", "layout.next@4000") 5000
   $fake.WaitForExit(15000) | Out-Null
@@ -388,7 +388,7 @@ try {
   "25. every value of every row, written and read back; every key given and taken back (/check)"
   $h1 = (Get-FileHash $ini).Hash; $h2 = (Get-FileHash $save).Hash
   $log = Join-Path $Work "25-check.log"
-  $proc = Start-Process $mine -ArgumentList @("/check", "`"$game`"", "/log", "`"$log`"") -PassThru -Wait
+  $proc = Start-Process -WindowStyle Hidden $mine -ArgumentList @("/check", "`"$game`"", "/log", "`"$log`"") -PassThru -Wait
   $text = if (Test-Path $log) { Get-Content $log -Raw -Encoding UTF8 } else { "" }
   Check "the launcher finds nothing wrong: $([regex]::Match($text, 'check: done, [^\r\n]*').Value)" ($proc.ExitCode -eq 0 -and $text -match "check: done, \d+ right, 0 wrong" -and $text -notmatch "FAIL")
   Check "all sixteen rows, the keys and the layouts were gone through" (([regex]::Matches($text, "check: \w+, \d+ values: ")).Count -eq 16 -and $text -match "check: keys, 24 actions and a swap" -and $text -match "check: layouts")

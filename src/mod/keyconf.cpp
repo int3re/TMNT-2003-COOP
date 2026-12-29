@@ -9,6 +9,7 @@
 #include "mod/binds.h"
 #include "mod/dinput_hook.h"
 #include "mod/patch.h"
+#include "mod/game_text.h"
 #include "mod/widescreen.h"
 
 namespace keyconf {
@@ -74,8 +75,9 @@ constexpr const char* kKeys[kButtons] = {"left", "right", "middle", "x1", "x2"};
 // In the table's font capitals are Cyrillic (L = Л, K = К, M = М, P = П, R = С):
 // the buttons as keys are "ЛКМ", "ПКМ", "СКМ", "М4", "М5"; added to a key
 // ([mouse] in tmntnet.ini) they follow its name as "+ЛКМ".
-constexpr const char* kNames[kButtons] = {"LKM", "PKM", "RKM", "M4", "M5"};
 constexpr const char* kSuffix[kButtons] = {"+LKM", "+PKM", "+RKM", "+M4", "+M5"};
+constexpr const char* kEnglish[kButtons] = {"+LMB", "+RMB", "+MMB", "+M4", "+M5"};
+const char* suffix(int button) { return (game_text::russian_keys() ? kSuffix : kEnglish)[button]; }
 
 // [mouse] additions: whose (0 = player 1) and which slot, -1 = none.
 struct Bind {
@@ -186,7 +188,7 @@ void __cdecl hkDrawNames() {
     int code = i32(t, kWork + m.player * 0x40 + m.slot * 4);
     const char* name = code > 0 && code < 256 && g_names[code] ? g_names[code] : g_none;
     float box[4] = {kCellX[m.player] + g_text_width(name, kTextH) + kSuffixGap, g_rows[row].y, kSuffixW, kTextH};
-    g_text_in_box(kSuffix[b], kTextH, box, 0);
+    g_text_in_box(suffix(b), kTextH, box, 0);
   }
 }
 
@@ -220,7 +222,7 @@ bool mouse_keys(uintptr_t allowed, uintptr_t names) {
   for (int b = 0; b < kButtons; ++b) {
     int code = binds::kMouseKey + b;
     uint8_t yes = 1;
-    uint32_t name = (uint32_t)reinterpret_cast<uintptr_t>(kNames[b]);
+    uint32_t name = (uint32_t)reinterpret_cast<uintptr_t>(suffix(b) + 1);
     if (!patch::write(allowed + code, &yes, 1) || !patch::write(names + code * 4, &name, 4)) return false;
   }
   return true;
@@ -262,14 +264,14 @@ void install(const Config& cfg) {
   g_text_in_box = reinterpret_cast<TextInBox_t>(text_in_box);  // (through widescreen's 4:3 hook)
   g_text_width = reinterpret_cast<TextWidth_t>(text_width);
   g_answer = reinterpret_cast<Answer_t>(answer);
-  fix_names(name_table);
+  if (game_text::russian_keys()) fix_names(name_table);
   bool keys = mouse_keys(patch::read<uint32_t>(allowed + 2), name_table);
   patch::hook("keyconf_init", init, (void*)&hkInit, (void**)&oInit);
   patch::hook("keyconf_term", term, (void*)&hkTerm, (void**)&oTerm);
   patch::hook("keyconf_update", update, (void*)&hkUpdate, (void**)&oUpdate);
   patch::hook("keyconf_draw_names", draw_names, (void*)&hkDrawNames, (void**)&oDrawNames);
   if (keys)
-    LOGI("key table: mouse buttons are keys there (ЛКМ, ПКМ, СКМ, М4, М5)");
+    LOGI("key table: mouse buttons are keys there (%s, %s, %s, M4, M5)", suffix(0) + 1, suffix(1) + 1, suffix(2) + 1);
   else
     LOGW("key table: codes 0x%02X.. are taken, mouse buttons only through [mouse] in tmntnet.ini", binds::kMouseKey);
 }
