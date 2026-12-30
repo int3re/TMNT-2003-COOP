@@ -31,8 +31,8 @@ SHOTS = [
 ]
 
 
-def shot(exe, state, file, scale, was, accent=None):
-    args = [exe, "/shot", file, "/state", state, "/scale", str(scale), "/was", was]
+def shot(exe, state, file, scale, was, language, accent=None):
+    args = [exe, "/shot", file, "/state", state, "/scale", str(scale), "/was", was, "/lang", language]
     if accent is not None:
         args += ["/accent", str(accent)]
     if subprocess.run(args).returncode != 0 or not os.path.isfile(file):
@@ -47,8 +47,14 @@ def main():
     exe = os.path.join(ROOT, "build", args.config, "tmntnet-launcher.exe")
     if not os.path.isfile(exe):
         sys.exit(f"build first: {exe} is missing")
+    render(exe, OUT, args.was, "ru")
+    render(exe, os.path.join(OUT, "en"), args.was, "en")
+
+
+def render(exe, folder, was, language):
+    os.makedirs(folder, exist_ok=True)
     for state, name, scale in SHOTS:
-        shot(exe, state, os.path.join(OUT, name), scale, args.was)
+        shot(exe, state, os.path.join(folder, name), scale, was, language)
         print(name)
 
     # The four headband colours side by side.
@@ -58,9 +64,9 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         for i in range(4):
             file = os.path.join(tmp, f"accent{i}.png")
-            shot(exe, "update", file, 0.5, args.was, accent=i)
+            shot(exe, "update", file, 0.5, was, language, accent=i)
             sheet.paste(Image.open(file).convert("RGBA"), ((i % 2) * (w + gap), (i // 2) * (h + gap)))
-    sheet.save(os.path.join(OUT, "launcher-accents.png"), optimize=True)
+    sheet.save(os.path.join(folder, "launcher-accents.png"), optimize=True)
     print("launcher-accents.png")
 
 

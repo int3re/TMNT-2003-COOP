@@ -8,7 +8,8 @@ need.
 > [!NOTE]
 > The mod's additions to the game menus are available in English and Russian. On the
 > English main menu choose **NETWORK**. These pages use screenshots of the Russian game
-> and give English translations. The launcher and the F2 panel are in Russian.
+> and give English translations. Choose **EN** in the launcher or **English** in setup.
+> [Enable F2 and change the in-game language](LAUNCHER.md#settings).
 
 ## For players
 

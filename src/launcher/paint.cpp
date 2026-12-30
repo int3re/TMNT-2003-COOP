@@ -5,6 +5,8 @@
 
 #include "launcher/gfx.h"
 
+#include "common/ui_language.h"
+
 namespace view {
 
 const uint32_t kAccents[4] = {0x4C9AF0, 0xEF5A5A, 0xA77BF5, 0xF7941D};
@@ -141,7 +143,25 @@ void caption(Canvas& c, const View& v, std::vector<Hit>& hits) {
   c.path("M14 8.5V2M18.8 11.25L24.4 8M18.8 16.75L24.4 20M14 19.5V26M9.2 16.75L3.6 20M9.2 11.25L3.6 8", 16, 10, s, false, 0,
          1.6f, kBlack, false);
   const D2D1_SIZE_F name = c.text(L"TMNTNET", D2D1::RectF(52, 0, 400, 46), type(Face::Display, 15, 400, 0.04f), kPaper);
-  c.text(L"ЛАУНЧЕР", D2D1::RectF(52 + name.width + 10, 1, 520, 47), type(Face::Text, 11, 600, 0.16f), kMuted);
+  c.text(lang::pick(L"ЛАУНЧЕР", L"LAUNCHER"), D2D1::RectF(52 + name.width + 10, 1, 520, 47),
+         type(Face::Text, 11, 600, 0.16f), kMuted);
+
+  // Both codes stay in the same position in either language.
+  Type code = type(Face::Text, 13, 700, 0.04f);
+  code.align = 1;
+  for (int i = 0; i < 2; ++i) {
+    const int id = i ? kLangEn : kLangRu;
+    const bool active = lang::english() == (i == 1);
+    const Touch t = touch(v, id);
+    const float x = kLanguagesX + i * 44;
+    window_button(c, v, hits, id, x, nullptr, kSoft);
+    const auto box = rect(x + 2, 10, 40, 26);
+    if (active)
+      c.fill(box, kGreen);
+    else
+      c.frame(box, t.hover ? kSoft : kLine, 1);
+    c.text(i ? L"EN" : L"RU", box, code, active ? kInk : kPaper);
+  }
 
   // Settings: three sliders.
   const uint32_t gear = v.settings ? v.accent : kSoft;
@@ -265,7 +285,7 @@ float mark_line(Canvas& c, const View& v, float y) {
 
 float versions(Canvas& c, const View& v, float y) {
   const float w = (kColumn - 28 - 24) / 2;
-  ticket(c, kLeft, y, w, L"УСТАНОВЛЕНО", v.installed, v.installed_note, kLine);
+  ticket(c, kLeft, y, w, lang::pick(L"УСТАНОВЛЕНО", L"INSTALLED"), v.installed, v.installed_note, kLine);
   const float ax = kLeft + w + 12;
   if (v.equal) icon(c, kIconEqual, ax, y + 32, 28, kGreen, 2.6f);
   else if (!v.ahead) icon(c, kIconArrow, ax, y + 32, 28, v.accent, 2.6f);
@@ -273,11 +293,11 @@ float versions(Canvas& c, const View& v, float y) {
   ticket(c, x2, y, w, v.latest_label.c_str(), v.latest, v.latest_note, v.latest_bright ? v.accent : kLine);
   if (v.is_new) {
     const Type t = type(Face::Text, 10, 700, 0.12f);
-    const float tw = c.measure(L"НОВАЯ", t).width, cw = tw + 16 + 4;
+    const float tw = c.measure(lang::pick(L"НОВАЯ", L"NEW"), t).width, cw = tw + 16 + 4;
     const D2D1_RECT_F chip = rect(x2 + w - 2 - 10 - cw, y - 9, cw, 20);
     c.fill(chip, v.accent);
     c.frame(chip, kBlack, 2.0f);
-    c.text(L"НОВАЯ", D2D1::RectF(chip.left + 10, chip.top, chip.right, chip.bottom), t, kInk);
+    c.text(lang::pick(L"НОВАЯ", L"NEW"), D2D1::RectF(chip.left + 10, chip.top, chip.right, chip.bottom), t, kInk);
   }
   return y + 92 + 12 + mark_line(c, v, y + 92 + 12);
 }
@@ -287,7 +307,8 @@ float no_game(Canvas& c, const View& v, float y) {
   body.wrap = true;
   body.line = 1.45f;
   body.valign = 0;
-  const std::wstring text = L"Лаунчер не нашёл игру на этом компьютере. Укажите папку, где лежит TMNT.EXE.";
+  const std::wstring text = lang::pick(L"Лаунчер не нашёл игру на этом компьютере. Укажите папку, где лежит TMNT.EXE.",
+                                       L"Select the folder containing TMNT.EXE to locate the game on this PC.");
   const float tw = kColumn - 16 - 24 - 12 - 16 - 4;
   const float th = c.measure(text, body, tw).height;
   const float h = 2 + 14 + 20 + 4 + th + 14 + 2;
@@ -295,7 +316,8 @@ float no_game(Canvas& c, const View& v, float y) {
   c.fill(r, kPanel);
   c.frame(r, v.accent, 2.0f);
   icon(c, kIconWarn, kLeft + 18, y + 16, 24, v.accent, 2.2f);
-  c.text(L"Игра не найдена", D2D1::RectF(kLeft + 54, y + 16, kLeft + kColumn - 16, y + 36), type(Face::Text, 16, 700), kPaper);
+  c.text(lang::pick(L"Игра не найдена", L"Game not found"),
+         D2D1::RectF(kLeft + 54, y + 16, kLeft + kColumn - 16, y + 36), type(Face::Text, 16, 700), kPaper);
   c.text(text, D2D1::RectF(kLeft + 54, y + 40, kLeft + 54 + tw, y + 40 + th), body, kSoft);
   return y + h;
 }
@@ -362,8 +384,8 @@ float job(Canvas& c, const View& v, std::vector<Hit>& hits, float y) {
     float right = kLeft + kColumn;
     if (v.can_cancel) {
       Type t = type(Face::Text, 13, 700, 0.06f);
-      const float w = 2 + 18 + c.measure(L"ОТМЕНА", t).width + 18 + 2;
-      line_button(c, v, hits, kCancel, right - w, y, w, 44, L"ОТМЕНА", false);
+      const float w = 2 + 18 + c.measure(lang::pick(L"ОТМЕНА", L"CANCEL"), t).width + 18 + 2;
+      line_button(c, v, hits, kCancel, right - w, y, w, 44, lang::pick(L"ОТМЕНА", L"CANCEL"), false);
       right -= w + 16;
     }
     Type t = type(Face::Mono, 12, 500);
@@ -383,15 +405,15 @@ void game_folder(Canvas& c, const View& v, std::vector<Hit>& hits, float y, floa
   icon(c, kIconFolder, left, y + 13, 18, kMuted, 2.2f);
   float x = left + 28;
   const Type label = type(Face::Text, 11, 600, 0.12f);
-  x += c.text(L"ПАПКА ИГРЫ", D2D1::RectF(x, y, x + 200, y + 44), label, kMuted).width + 10;
+  x += c.text(lang::pick(L"ПАПКА ИГРЫ", L"GAME FOLDER"), D2D1::RectF(x, y, x + 200, y + 44), label, kMuted).width + 10;
   Type under = type(Face::Text, 13, 600);
-  const float bw = c.measure(L"Изменить", under).width + 2 * pad;
+  const float bw = c.measure(lang::pick(L"Изменить", L"Change"), under).width + 2 * pad;
   Type path = type(Face::Mono, 12, 500);
   path.ellipsis = true;
   const float room = right - bw - 6 - x;
   const float pw = std::min(room, c.measure(v.game_path, path).width + 2);
   c.text(v.game_path, D2D1::RectF(x, y, x + pw, y + 44), path, kPaper);
-  text_button(c, v, hits, id, x + pw + 6, y, 44, L"Изменить", pad);
+  text_button(c, v, hits, id, x + pw + 6, y, 44, lang::pick(L"Изменить", L"Change"), pad);
 }
 
 // --- the sheet pinned on the right ------------------------------------------------
@@ -488,8 +510,8 @@ void hero(Canvas& c, const View& v, std::vector<Hit>& hits) {
       c.pop(lean);
       x += 18;
     }
-    c.text(L"СЕТЕВОЙ КООП · ДО 4 ИГРОКОВ", D2D1::RectF(kLeft + 78, 74, kLeft + kColumn, 90), type(Face::Text, 12, 600, 0.14f),
-           kMuted);
+    c.text(lang::pick(L"СЕТЕВОЙ КООП · ДО 4 ИГРОКОВ", L"ONLINE CO-OP · UP TO 4 PLAYERS"),
+           D2D1::RectF(kLeft + 78, 74, kLeft + kColumn, 90), type(Face::Text, 12, 600, 0.14f), kMuted);
   }
   // The name, leaning, with a hard shadow.
   {
@@ -497,8 +519,8 @@ void hero(Canvas& c, const View& v, std::vector<Hit>& hits) {
     const Type big = type(Face::Display, 56), second = type(Face::Display, 38);
     c.text(L"TMNT 2003", D2D1::RectF(kLeft + 4, 108, 700, 164), big, kDeep);
     c.text(L"TMNT 2003", D2D1::RectF(kLeft, 104, 700, 160), big, kPaper);
-    c.text(L"КООП ПО СЕТИ", D2D1::RectF(kLeft + 3, 169, 700, 207), second, 0x123A1E);
-    c.text(L"КООП ПО СЕТИ", D2D1::RectF(kLeft, 166, 700, 204), second, kGreen);
+    c.text(lang::pick(L"КООП ПО СЕТИ", L"ONLINE CO-OP"), D2D1::RectF(kLeft + 3, 169, 700, 207), second, 0x123A1E);
+    c.text(lang::pick(L"КООП ПО СЕТИ", L"ONLINE CO-OP"), D2D1::RectF(kLeft, 166, 700, 204), second, kGreen);
     c.pop(lean);
   }
   float y = 226;
@@ -552,7 +574,8 @@ void toggle(Canvas& c, const View& v, std::vector<Hit>& hits, int id, const D2D1
 // The settings' pages: leaning tabs at the right of the page's name.
 void tabs(Canvas& c, const View& v, std::vector<Hit>& hits, float y) {
   constexpr int kTabs = 4;
-  static const wchar_t* kNames[kTabs] = {L"ЛАУНЧЕР", L"ГРАФИКА", L"ЗВУК", L"УПРАВЛЕНИЕ"};
+  const wchar_t* kNames[kTabs] = {lang::pick(L"ЛАУНЧЕР", L"LAUNCHER"), lang::pick(L"ГРАФИКА", L"GRAPHICS"),
+                                  lang::pick(L"ЗВУК", L"SOUND"), lang::pick(L"УПРАВЛЕНИЕ", L"CONTROLS")};
   Type t = type(Face::Display, 12, 400, 0.06f);
   float widths[kTabs], total = 0.0f;
   for (int i = 0; i < kTabs; ++i) {
@@ -709,12 +732,12 @@ void game_page(Canvas& c, const View& v, std::vector<Hit>& hits, float y) {
 // waits for the next key.
 void controls_page(Canvas& c, const View& v, std::vector<Hit>& hits, float y) {
   const float h = 32 + 8 + 44 + 16 + 4 * 44 + 3 * 6 + 18;
-  const D2D1_RECT_F in = group(c, v, kLeft, y, kWidth - 80, h, L"КЛАВИАТУРА И МЫШЬ");
+  const D2D1_RECT_F in = group(c, v, kLeft, y, kWidth - 80, h, lang::pick(L"КЛАВИАТУРА И МЫШЬ", L"KEYBOARD AND MOUSE"));
   const bool usable = v.keys_usable;
   float gy = in.top + 8;
   for (int i = 0; i < 2; ++i) {
     const bool on = v.keys_player == i;
-    const std::wstring name = i ? L"Игрок 2" : L"Игрок 1";
+    const std::wstring name = i ? lang::pick(L"Игрок 2", L"Player 2") : lang::pick(L"Игрок 1", L"Player 1");
     const D2D1_RECT_F b = rect(in.left + i * (116 + 8), gy, 116, 44);
     if (usable) {
       line_button(c, v, hits, kPlayer1 + i, b.left, b.top, 116, 44, name, false, on ? kInk : kPaper, on ? kBlack : kEdge, nullptr,
@@ -729,7 +752,8 @@ void controls_page(Canvas& c, const View& v, std::vector<Hit>& hits, float y) {
   {
     Type label = type(Face::Text, 14);
     label.align = 2;
-    c.text(L"Раскладка", D2D1::RectF(in.right - 220 - 14 - 160, gy, in.right - 220 - 14, gy + 44), label, usable ? kPaper : kFaint);
+    c.text(lang::pick(L"Раскладка", L"Layout"),
+           D2D1::RectF(in.right - 220 - 14 - 160, gy, in.right - 220 - 14, gy + 44), label, usable ? kPaper : kFaint);
     arrows_box(c, v, hits, in.right, gy, v.layout, usable, kLayoutPrev, kLayoutNext);
   }
   gy += 44 + 7;
@@ -750,8 +774,11 @@ void controls_page(Canvas& c, const View& v, std::vector<Hit>& hits, float y) {
     Type key = type(Face::Mono, 12, 700);
     key.align = 1;
     key.ellipsis = true;
-    c.text(cell.waiting ? L"нажмите…" : cell.key, D2D1::RectF(chip.left + 6, chip.top, chip.right - 6, chip.bottom), key,
-           cell.waiting ? v.accent : usable ? kPaper : kFaint);
+    c.text(cell.waiting ? lang::pick(L"нажмите…", L"press a key…") : cell.key,
+           D2D1::RectF(chip.left + 6, chip.top, chip.right - 6, chip.bottom), key,
+           cell.waiting ? v.accent
+           : usable     ? kPaper
+                        : kFaint);
     if (!usable) continue;
     if (s.focus) focus_ring(c, chip);
     hits.push_back({kKey0 + a, chip});
@@ -762,7 +789,7 @@ void controls_page(Canvas& c, const View& v, std::vector<Hit>& hits, float y) {
 // Under a page's groups: what these settings are, why they cannot be changed
 // now or what is waited for; the way back to the defaults.
 void page_foot(Canvas& c, const View& v, std::vector<Hit>& hits, float y) {
-  const std::wstring reset = L"По умолчанию";
+  const std::wstring reset = lang::pick(L"По умолчанию", L"Defaults");
   const float right = kWidth - kLeft, bw = 44 + c.measure(reset, type(Face::Text, 13, 700)).width;
   if (v.can_reset) {
     line_button(c, v, hits, kReset, right - bw, y, bw, 44, reset, false, kPaper, kEdge, nullptr, kPanel, true);
@@ -793,22 +820,27 @@ void launcher_page(Canvas& c, const View& v, std::vector<Hit>& hits, float y) {
 
   // Updates.
   {
-    const D2D1_RECT_F in = group(c, v, kLeft, y, w, h1, L"ОБНОВЛЕНИЯ");
+    const D2D1_RECT_F in = group(c, v, kLeft, y, w, h1, lang::pick(L"ОБНОВЛЕНИЯ", L"UPDATES"));
     float gy = in.top + 6;
-    toggle(c, v, hits, kSwitchCheck, D2D1::RectF(in.left, gy, in.right, gy + 44), L"Проверять при запуске", v.check_at_start);
+    toggle(c, v, hits, kSwitchCheck, D2D1::RectF(in.left, gy, in.right, gy + 44),
+           lang::pick(L"Проверять при запуске", L"Check on startup"), v.check_at_start);
     gy += 44 + 4;
-    toggle(c, v, hits, kSwitchSelf, D2D1::RectF(in.left, gy, in.right, gy + 44), L"Обновлять лаунчер при запуске", v.auto_self);
+    toggle(c, v, hits, kSwitchSelf, D2D1::RectF(in.left, gy, in.right, gy + 44),
+           lang::pick(L"Обновлять лаунчер при запуске", L"Update launcher on startup"), v.auto_self);
     gy += 44 + 4;
-    toggle(c, v, hits, kSwitchAuto, D2D1::RectF(in.left, gy, in.right, gy + 44), L"Ставить обновления мода без вопроса",
-           v.auto_install);
+    toggle(c, v, hits, kSwitchAuto, D2D1::RectF(in.left, gy, in.right, gy + 44),
+           lang::pick(L"Ставить обновления мода без вопроса", L"Install mod updates automatically"), v.auto_install);
   }
   // The network.
   {
-    const D2D1_RECT_F in = group(c, v, x2, y, w, h1, L"СЕТЬ");
+    const D2D1_RECT_F in = group(c, v, x2, y, w, h1, lang::pick(L"СЕТЬ", L"NETWORK"));
     float gy = in.top + 8;
-    c.text(L"Прокси для GitHub — если он не открывается напрямую", D2D1::RectF(in.left, gy, in.right, gy + 16), tiny, kMuted);
+    c.text(lang::pick(L"Прокси для GitHub — если он не открывается напрямую",
+                      L"Use a proxy if you cannot connect to GitHub directly"),
+           D2D1::RectF(in.left, gy, in.right, gy + 16), tiny, kMuted);
     gy += 16 + 8;
-    static const wchar_t* kModes[3] = {L"Нет", L"Системный", L"Свой"};
+    const wchar_t* kModes[3] = {lang::pick(L"Нет", L"None"), lang::pick(L"Системный", L"System"),
+                                lang::pick(L"Свой", L"Custom")};
     const float sw = (in.right - in.left - 16) / 3;
     for (int i = 0; i < 3; ++i) {
       const bool on = v.proxy == i;
@@ -816,7 +848,8 @@ void launcher_page(Canvas& c, const View& v, std::vector<Hit>& hits, float y) {
                   on ? kBlack : kEdge, nullptr, kGreen, on);
     }
     gy += 44 + 8;
-    c.text(L"Адрес своего прокси", D2D1::RectF(in.left, gy, in.right, gy + 16), tiny, kMuted);
+    c.text(lang::pick(L"Адрес своего прокси", L"Custom proxy address"), D2D1::RectF(in.left, gy, in.right, gy + 16),
+           tiny, kMuted);
     gy += 16 + 8;
     const D2D1_RECT_F field = D2D1::RectF(in.left, gy, in.right, gy + 40);
     const bool own = v.proxy == 2;
@@ -826,7 +859,8 @@ void launcher_page(Canvas& c, const View& v, std::vector<Hit>& hits, float y) {
       Type t = type(Face::Mono, 13, 500);
       t.ellipsis = true;
       const bool empty = v.proxy_address.empty();
-      c.text(empty ? L"адрес:порт" : v.proxy_address, D2D1::RectF(field.left + 12, field.top, field.right - 12, field.bottom), t,
+      c.text(empty ? lang::pick(L"адрес:порт", L"host:port") : v.proxy_address,
+             D2D1::RectF(field.left + 12, field.top, field.right - 12, field.bottom), t,
              empty || !own ? kFaint : kPaper);
     }
     if (own) hits.push_back({kProxyEdit, field});
@@ -834,12 +868,12 @@ void launcher_page(Canvas& c, const View& v, std::vector<Hit>& hits, float y) {
   y += h1 + 18;
   // The game.
   {
-    const D2D1_RECT_F in = group(c, v, kLeft, y, w, h2, L"ИГРА");
+    const D2D1_RECT_F in = group(c, v, kLeft, y, w, h2, lang::pick(L"ИГРА", L"GAME"));
     float gy = in.top + 8;
     game_folder(c, v, hits, gy, in.left, in.right, kPickSettings, 4);
     gy += 44 + 8;
     const float half = (in.right - in.left - 8) / 2;
-    line_button(c, v, hits, kOpenLog, in.left, gy, half, 44, L"Открыть журнал", false);
+    line_button(c, v, hits, kOpenLog, in.left, gy, half, 44, lang::pick(L"Открыть журнал", L"Open log"), false);
     if (v.can_uninstall)
       line_button(c, v, hits, kUninstall, in.left + half + 8, gy, half, 44, v.uninstall_label, false, kBad, 0xC24A4A);
     else {
@@ -852,9 +886,10 @@ void launcher_page(Canvas& c, const View& v, std::vector<Hit>& hits, float y) {
   }
   // The look.
   {
-    const D2D1_RECT_F in = group(c, v, x2, y, w, h2, L"ВИД");
+    const D2D1_RECT_F in = group(c, v, x2, y, w, h2, lang::pick(L"ВИД", L"APPEARANCE"));
     float gy = in.top + 8;
-    c.text(L"Цвет повязки — цвет акцентов лаунчера", D2D1::RectF(in.left, gy, in.right, gy + 16), tiny, kMuted);
+    c.text(lang::pick(L"Цвет лаунчера и меню F2 в игре", L"Launcher color and in-game F2 panel"),
+           D2D1::RectF(in.left, gy, in.right, gy + 16), tiny, kMuted);
     gy += 16 + 14;
     float x = in.left + 8;
     for (int i = 0; i < 4; ++i) {
@@ -869,19 +904,25 @@ void launcher_page(Canvas& c, const View& v, std::vector<Hit>& hits, float y) {
       hits.push_back({kSwatch0 + i, r});
       x += 44 + 18;
     }
+    const auto box = D2D1::RectF(in.right - 102, gy, in.right, gy + 44);
+    if (v.can_set_f2)
+      toggle(c, v, hits, kSwitchF2, box, L"F2", v.f2);
+    else
+      c.text(lang::pick(L"F2 недоступно", L"F2 unavailable"), box, tiny, kFaint);
   }
 }
 
 void settings(Canvas& c, const View& v, std::vector<Hit>& hits) {
   // Back, the page's name, its tabs.
   float y = 68;
-  const float bw = line_button(c, v, hits, kBack, kLeft, y, 0, 44, L"Назад", false, kPaper, kEdge, kIconBack, kPanel, true);
+  const float bw = line_button(c, v, hits, kBack, kLeft, y, 0, 44, lang::pick(L"Назад", L"Back"), false, kPaper, kEdge,
+                               kIconBack, kPanel, true);
   {
     const float x = kLeft + bw + 18;
     const D2D1_MATRIX_3X2_F lean = c.push(gfx::skew_x(kLean, x, y + 44));
     const Type t = type(Face::Display, 30);
-    c.text(L"НАСТРОЙКИ", D2D1::RectF(x + 3, y + 3, x + 500, y + 47), t, kDeep);
-    c.text(L"НАСТРОЙКИ", D2D1::RectF(x, y, x + 500, y + 44), t, kPaper);
+    c.text(lang::pick(L"НАСТРОЙКИ", L"SETTINGS"), D2D1::RectF(x + 3, y + 3, x + 500, y + 47), t, kDeep);
+    c.text(lang::pick(L"НАСТРОЙКИ", L"SETTINGS"), D2D1::RectF(x, y, x + 500, y + 44), t, kPaper);
     c.pop(lean);
   }
   tabs(c, v, hits, y);
@@ -912,7 +953,8 @@ void footer(Canvas& c, const View& v, std::vector<Hit>& hits) {
   float bx = kWidth - 16 - (4 * 16 + 3 * 3);
   Type right = type(Face::Text, 12);
   right.align = 2;
-  c.text(L"Неофициальный фанатский мод · MIT", D2D1::RectF(500, top, bx - 14, bottom), right, kMuted);
+  c.text(lang::pick(L"Неофициальный фанатский мод · MIT", L"Unofficial fan mod · MIT"),
+         D2D1::RectF(500, top, bx - 14, bottom), right, kMuted);
   for (uint32_t rgb : kAccents) {
     const D2D1_MATRIX_3X2_F lean = c.push(gfx::skew_x(-24.0f, bx + 8, (top + bottom) * 0.5f));
     c.fill(rect(bx, (top + bottom) * 0.5f - 3, 16, 6), rgb);

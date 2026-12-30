@@ -11,6 +11,8 @@
 #include "common/log.h"
 #include "mod/patch.h"
 
+#include "common/ui_language.h"
+
 namespace binds {
 namespace {
 
@@ -234,25 +236,67 @@ void pad_buttons(int player, int out[tmnp::kNumSlots]) {
 std::string key_name(int dik) {
   static const struct {
     int code;
-    const char* name;
-  } kNames[] = {
-      {0x01, "Esc"},        {0x0C, "-"},           {0x0D, "="},          {0x0E, "Backspace"},
-      {0x0F, "Tab"},        {0x1A, "["},           {0x1B, "]"},          {0x1C, "Enter"},
-      {0x1D, "Левый Ctrl"}, {0x27, ";"},           {0x28, "'"},          {0x29, "`"},
-      {0x2A, "Левый Shift"}, {0x2B, "\\"},         {0x33, ","},          {0x34, "."},
-      {0x35, "/"},          {0x36, "Правый Shift"}, {0x37, "Num *"},     {0x38, "Левый Alt"},
-      {0x39, "Пробел"},     {0x3A, "Caps Lock"},   {0x45, "Num Lock"},   {0x46, "Scroll Lock"},
-      {0x47, "Num 7"},      {0x48, "Num 8"},       {0x49, "Num 9"},      {0x4A, "Num -"},
-      {0x4B, "Num 4"},      {0x4C, "Num 5"},       {0x4D, "Num 6"},      {0x4E, "Num +"},
-      {0x4F, "Num 1"},      {0x50, "Num 2"},       {0x51, "Num 3"},      {0x52, "Num 0"},
-      {0x53, "Num ."},      {0x57, "F11"},         {0x58, "F12"},        {0x9C, "Num Enter"},
-      {0x9D, "Правый Ctrl"}, {0xB5, "Num /"},      {0xB8, "Правый Alt"}, {0xC7, "Home"},
-      {0xC8, "↑"},          {0xC9, "Page Up"},     {0xCB, "←"},          {0xCD, "→"},
-      {0xCF, "End"},        {0xD0, "↓"},           {0xD1, "Page Down"},  {0xD2, "Insert"},
-      {0xD3, "Delete"},     {kMouseKey, "ЛКМ"},    {kMouseKey + 1, "ПКМ"}, {kMouseKey + 2, "СКМ"},
-      {kMouseKey + 3, "Мышь 4"}, {kMouseKey + 4, "Мышь 5"}};
+    lang::Label<char> name;
+  } kNames[] = {{0x01, "Esc"},
+                {0x0C, "-"},
+                {0x0D, "="},
+                {0x0E, "Backspace"},
+                {0x0F, "Tab"},
+                {0x1A, "["},
+                {0x1B, "]"},
+                {0x1C, "Enter"},
+                {0x1D, {"Левый Ctrl", "Left Ctrl"}},
+                {0x27, ";"},
+                {0x28, "'"},
+                {0x29, "`"},
+                {0x2A, {"Левый Shift", "Left Shift"}},
+                {0x2B, "\\"},
+                {0x33, ","},
+                {0x34, "."},
+                {0x35, "/"},
+                {0x36, {"Правый Shift", "Right Shift"}},
+                {0x37, "Num *"},
+                {0x38, {"Левый Alt", "Left Alt"}},
+                {0x39, {"Пробел", "Space"}},
+                {0x3A, "Caps Lock"},
+                {0x45, "Num Lock"},
+                {0x46, "Scroll Lock"},
+                {0x47, "Num 7"},
+                {0x48, "Num 8"},
+                {0x49, "Num 9"},
+                {0x4A, "Num -"},
+                {0x4B, "Num 4"},
+                {0x4C, "Num 5"},
+                {0x4D, "Num 6"},
+                {0x4E, "Num +"},
+                {0x4F, "Num 1"},
+                {0x50, "Num 2"},
+                {0x51, "Num 3"},
+                {0x52, "Num 0"},
+                {0x53, "Num ."},
+                {0x57, "F11"},
+                {0x58, "F12"},
+                {0x9C, "Num Enter"},
+                {0x9D, {"Правый Ctrl", "Right Ctrl"}},
+                {0xB5, "Num /"},
+                {0xB8, {"Правый Alt", "Right Alt"}},
+                {0xC7, "Home"},
+                {0xC8, "↑"},
+                {0xC9, "Page Up"},
+                {0xCB, "←"},
+                {0xCD, "→"},
+                {0xCF, "End"},
+                {0xD0, "↓"},
+                {0xD1, "Page Down"},
+                {0xD2, "Insert"},
+                {0xD3, "Delete"},
+                {kMouseKey, {"ЛКМ", "LMB"}},
+                {kMouseKey + 1, {"ПКМ", "RMB"}},
+                {kMouseKey + 2, {"СКМ", "MMB"}},
+                {kMouseKey + 3, {"Мышь 4", "Mouse 4"}},
+                {kMouseKey + 4, {"Мышь 5", "Mouse 5"}}};
   for (const auto& k : kNames)
-    if (k.code == dik) return k.name;
+    if (k.code == dik) return k.name.get();
   static const char kRows[] = "QWERTYUIOP\0\0\0\0ASDFGHJKL";  // 0x10..0x26
   if (dik >= 0x02 && dik <= 0x0B) return std::string(1, "1234567890"[dik - 0x02]);
   if (dik >= 0x10 && dik <= 0x26 && kRows[dik - 0x10]) return std::string(1, kRows[dik - 0x10]);
@@ -260,7 +304,7 @@ std::string key_name(int dik) {
   if (dik >= 0x3B && dik <= 0x44) return "F" + std::to_string(dik - 0x3B + 1);
   if (dik <= 0) return "—";
   char buf[16];
-  snprintf(buf, sizeof(buf), "код 0x%02X", dik);
+  snprintf(buf, sizeof(buf), lang::pick("код 0x%02X", "code 0x%02X"), dik);
   return buf;
 }
 

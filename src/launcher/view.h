@@ -12,19 +12,45 @@ namespace view {
 
 enum Id {
   kNone = 0,
-  kSettings, kMinimize, kClose,
-  kPrimary, kSecondary, kCancel, kPick,
-  kPaperLink, kRepoLink,
-  kBack, kSwitchCheck, kSwitchAuto,
-  kProxyNone, kProxySystem, kProxyOwn, kProxyEdit,
-  kPickSettings, kOpenLog, kUninstall,
-  kSwatch0, kSwatch1, kSwatch2, kSwatch3,
-  kTab0, kTab1, kTab2, kTab3,  // the settings' pages: the launcher's own, the picture, the sound, the keys
-  kSwitchSelf, kReset,
-  kPlayer1, kPlayer2,          // УПРАВЛЕНИЕ: whose keys are shown
-  kLayoutPrev, kLayoutNext,    //             the ready layouts
-  kKey0, kKeyLast = kKey0 + 11,  //           the twelve actions' keys
+  kSettings,
+  kMinimize,
+  kClose,
+  kPrimary,
+  kSecondary,
+  kCancel,
+  kPick,
+  kPaperLink,
+  kRepoLink,
+  kBack,
+  kSwitchCheck,
+  kSwitchAuto,
+  kProxyNone,
+  kProxySystem,
+  kProxyOwn,
+  kProxyEdit,
+  kPickSettings,
+  kOpenLog,
+  kUninstall,
+  kSwatch0,
+  kSwatch1,
+  kSwatch2,
+  kSwatch3,
+  kTab0,
+  kTab1,
+  kTab2,
+  kTab3,  // the settings' pages: the launcher's own, the picture, the sound, the keys
+  kSwitchSelf,
+  kReset,
+  kPlayer1,
+  kPlayer2,  // УПРАВЛЕНИЕ: whose keys are shown
+  kLayoutPrev,
+  kLayoutNext,  //             the ready layouts
+  kKey0,
+  kKeyLast = kKey0 + 11,  //           the twelve actions' keys
   // The game's settings: a row's controls are kRowFirst + its number * kRowParts + a part.
+  kLangRu,
+  kLangEn,
+  kSwitchF2,
   kRowFirst = 100,
 };
 constexpr int kRowParts = 16;
@@ -67,7 +93,7 @@ struct View {
   // The two versions.
   bool tickets = false;
   std::wstring installed, installed_note, latest, latest_note;
-  std::wstring latest_label = L"НА GITHUB";  // or В ЛАУНЧЕРЕ: the version the launcher carries
+  std::wstring latest_label;   // or В ЛАУНЧЕРЕ: the version the launcher carries
   bool latest_bright = false;  // framed in the accent
   bool is_new = false;         // the НОВАЯ tag
   bool equal = false;          // "=" between them instead of the arrow
@@ -123,6 +149,7 @@ struct View {
   bool draw_address = true;  // false: an edit box of the window covers the field
   std::wstring uninstall_label;
   bool can_uninstall = false;
+  bool can_set_f2 = false, f2 = false;
 
   // The pointer and the keyboard.
   int hover = kNone, down = kNone, focus = kNone;
@@ -134,6 +161,7 @@ struct Hit {
 };
 
 extern const uint32_t kAccents[4];  // blue, red, purple, orange
+constexpr float kLanguagesX = 724.0f;
 constexpr float kWidth = 960.0f, kHeight = 600.0f, kCaption = 48.0f;
 
 // Draws the window; the places that take clicks go to `hits`.

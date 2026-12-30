@@ -75,6 +75,7 @@ all the checks have passed.
 |---|---|
 | `tests/run_integration.ps1` | client → ENet → hook → player 2's keys (`PASS`) |
 | `tests/run_compatibility.ps1` | lettering without game data, forced and automatic graphics-only mode |
+| `tests/run_language.ps1` | language switching, silent setup, saved preferences, F2 and bilingual release notes |
 | `tests/run_launcher_lab.ps1` | the launcher against a stand-in GitHub and a stand-in game folder, without a window: install, update, wrong checksum, cancel, uninstall, self-update at start, the "Графика" (Graphics), "Звук" (Sound) and "Управление" (Controls) tabs, an exhaustive check of all values — 25 scenarios in all (`ALL OK`). Needs Python |
 | `tests/run_steam_mock.ps1` | the Steam logic on the mock, without Steam and accounts: entering the lobby by the host's SteamID, refusing a stranger, a hard kill of the client and a restart, leaving with a goodbye, Hello before lobby membership, 10 % loss and 40 ms of delay, a silent death of the client (`ALL OK`, 13 checks) |
 | `tests/run_chaos.ps1 -ChaosDir <folder>` | the LAN/IP path through a "bad network" from [coop-anything](https://github.com/cranebeaker/coop-anything/tree/main/tools/chaos) and a 2.5 s outage in the middle |

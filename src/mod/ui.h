@@ -5,6 +5,7 @@
 #include <string>
 
 #include "common/config.h"
+#include "common/ui_language.h"
 
 struct ImFont;
 
@@ -12,7 +13,7 @@ namespace ui {
 
 // More pages for tmntnet's window (settings_ui.cpp), after the network page
 // (page 0). Returns the page's number. Game thread.
-int add_tab(const char* name, void (*draw)());
+int add_tab(lang::Label<char> name, void (*draw)());
 
 // For the pages: a section heading like the network page's, and its font.
 void section(const char* title);

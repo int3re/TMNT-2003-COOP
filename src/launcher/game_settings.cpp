@@ -16,6 +16,8 @@
 #include "common/game_dir.h"
 #include "launcher/update.h"
 
+#include "common/ui_language.h"
+
 namespace gset {
 namespace {
 
@@ -29,14 +31,22 @@ constexpr int kSlots = 16;
 
 // The key table's actions and their slots (0x5bdbc8), a column of the page at a time.
 const struct {
-  const wchar_t* label;
+  lang::Label<wchar_t> label;
   const char* key;
   int slot;
 } kActions[kKeyActions] = {
-    {L"Вверх", "up", 12},          {L"Вниз", "down", 14},          {L"Влево", "left", 15},
-    {L"Вправо", "right", 13},      {L"Прыжок", "jump", 5},         {L"Слабая атака", "attack", 6},
-    {L"Сильная атака", "strong", 7}, {L"Сюрикен", "shuriken", 4},  {L"Толчок", "dash", 0},
-    {L"Особая атака", "special", 2}, {L"Финты в воздухе", "juggle", 1}, {L"Смена сюрикена", "change", 3},
+    {{L"Вверх", L"Up"}, "up", 12},
+    {{L"Вниз", L"Down"}, "down", 14},
+    {{L"Влево", L"Left"}, "left", 15},
+    {{L"Вправо", L"Right"}, "right", 13},
+    {{L"Прыжок", L"Jump"}, "jump", 5},
+    {{L"Слабая атака", L"Weak attack"}, "attack", 6},
+    {{L"Сильная атака", L"Strong attack"}, "strong", 7},
+    {{L"Сюрикен", L"Shuriken"}, "shuriken", 4},
+    {{L"Толчок", L"Dash"}, "dash", 0},
+    {{L"Особая атака", L"Special attack"}, "special", 2},
+    {{L"Финты в воздухе", L"Air attack"}, "juggle", 1},
+    {{L"Смена сюрикена", L"Change shuriken"}, "change", 3},
 };
 // The ready layouts (src/mod/binds.cpp), slots: dash, juggle, special, shuriken
 // change, shuriken, jump, attack, strong, pause, -, -, start, up, right, down, left.
@@ -59,28 +69,28 @@ struct Mode {
 };
 
 struct Info {
-  const wchar_t* label;
+  lang::Label<wchar_t> label;
   const char* key;
   Kind kind;
   bool in_ini;  // tmntnet.ini; false: savesetting.dat
 };
 const Info kInfo[kRows] = {
-    {L"Окно игры", "display", Kind::Choice, true},
-    {L"Разрешение", "resolution", Kind::Choice, true},
-    {L"Широкий формат", "wide", Kind::Switch, true},
-    {L"По бокам от 4:3", "sides", Kind::Choice, true},
-    {L"Игра идёт в фоне", "background", Kind::Switch, true},
-    {L"Обзор камеры", "fov", Kind::Choice, true},
-    {L"Панели игроков", "hud", Kind::Choice, true},
-    {L"Качество", "quality", Kind::Choice, true},
-    {L"Лимит кадров", "fps", Kind::Choice, true},
-    {L"Верт. синхронизация", "vsync", Kind::Choice, true},
-    {L"Музыка", "music", Kind::Level, false},
-    {L"Звуки", "effects", Kind::Level, false},
-    {L"Голоса", "voices", Kind::Level, false},
-    {L"Ролики", "movies", Kind::Choice, true},
-    {L"Режим аудио", "stereo", Kind::Pair, false},
-    {L"Заставка", "intro", Kind::Pair, true},
+    {{L"Окно игры", L"Display mode"}, "display", Kind::Choice, true},
+    {{L"Разрешение", L"Resolution"}, "resolution", Kind::Choice, true},
+    {{L"Широкий формат", L"Widescreen"}, "wide", Kind::Switch, true},
+    {{L"По бокам от 4:3", L"4:3 side bars"}, "sides", Kind::Choice, true},
+    {{L"Игра идёт в фоне", L"Run in background"}, "background", Kind::Switch, true},
+    {{L"Обзор камеры", L"Field of view"}, "fov", Kind::Choice, true},
+    {{L"Панели игроков", L"HUD size"}, "hud", Kind::Choice, true},
+    {{L"Качество", L"Quality"}, "quality", Kind::Choice, true},
+    {{L"Лимит кадров", L"FPS limit"}, "fps", Kind::Choice, true},
+    {{L"Верт. синхронизация", L"Vertical sync"}, "vsync", Kind::Choice, true},
+    {{L"Музыка", L"Music"}, "music", Kind::Level, false},
+    {{L"Звуки", L"Effects"}, "effects", Kind::Level, false},
+    {{L"Голоса", L"Voices"}, "voices", Kind::Level, false},
+    {{L"Ролики", L"Movies"}, "movies", Kind::Choice, true},
+    {{L"Режим аудио", L"Audio mode"}, "stereo", Kind::Pair, false},
+    {{L"Заставка", L"Intro"}, "intro", Kind::Pair, true},
 };
 
 // The values the game's own pages offer (src/mod/mod_pages.cpp).
@@ -168,18 +178,23 @@ bool ready(std::wstring& file, const wchar_t* name, bool& kept) {
     // would put the game's own.
     const std::wstring save_copy = stored(g.dir, L"savesetting.dat");
     if (gamedir::exists(gamedir::join(g.dir, L"savesetting.dat")) && !gamedir::exists(save_copy)) {
-      g.error = L"Игра хранит настройки в защищённой папке: запустите лаунчер от имени администратора, чтобы менять их отсюда.";
+      g.error = lang::pick(
+          L"Игра хранит настройки в защищённой папке: запустите лаунчер от имени администратора, чтобы менять их "
+          L"отсюда.",
+          L"The game stores settings in a protected folder. Run the launcher as administrator to edit them.");
       return false;
     }
     const std::wstring copy = stored(g.dir, name);
     const size_t slash = copy.find_last_of(L'\\');
     if (copy.empty() || slash == std::wstring::npos) {
-      g.error = L"Папка игры закрыта для записи: запустите лаунчер от имени администратора.";
+      g.error = lang::pick(L"Папка игры закрыта для записи: запустите лаунчер от имени администратора.",
+                           L"The game folder is read-only. Run the launcher as administrator.");
       return false;
     }
     SHCreateDirectoryExW(nullptr, copy.substr(0, slash).c_str(), nullptr);
     if (!CopyFileW(own.c_str(), copy.c_str(), TRUE)) {
-      g.error = L"Папка игры закрыта для записи: запустите лаунчер от имени администратора.";
+      g.error = lang::pick(L"Папка игры закрыта для записи: запустите лаунчер от имени администратора.",
+                           L"The game folder is read-only. Run the launcher as administrator.");
       return false;
     }
     file = copy;
@@ -223,7 +238,8 @@ bool put(const char* section, const char* name, const std::string& value) {
   if (g.canned) return true;
   if (!ready(g.ini, L"tmntnet.ini", g.kept_ini)) return false;
   if (::ini_set(g.ini, section, name, value)) return true;
-  g.error = L"tmntnet.ini не записался (ошибка " + std::to_wstring(GetLastError()) + L").";
+  g.error = lang::pick(L"tmntnet.ini не записался (ошибка ", L"Could not save tmntnet.ini (error ") +
+            std::to_wstring(GetLastError()) + L").";
   return false;
 }
 
@@ -234,7 +250,8 @@ bool put_save(bool keys) {
   if (!ready(g.save, L"savesetting.dat", g.kept_save)) return false;
   std::string s = read_all(g.save);
   if (!save_whole(s)) {
-    g.error = L"savesetting.dat изменился, пока страница была открыта: откройте её ещё раз.";
+    g.error = lang::pick(L"savesetting.dat изменился, пока страница была открыта: откройте её ещё раз.",
+                         L"savesetting.dat changed while this page was open. Reopen the page.");
     return false;
   }
   if (keys) {
@@ -254,7 +271,8 @@ bool put_save(bool keys) {
   if (f != INVALID_HANDLE_VALUE) CloseHandle(f);
   ok = ok && MoveFileExW(tmp.c_str(), g.save.c_str(), MOVEFILE_REPLACE_EXISTING);
   if (!ok) {
-    g.error = L"savesetting.dat не записался (ошибка " + std::to_wstring(GetLastError()) + L").";
+    g.error = lang::pick(L"savesetting.dat не записался (ошибка ", L"Could not save savesetting.dat (error ") +
+              std::to_wstring(GetLastError()) + L").";
     DeleteFileW(tmp.c_str());
   }
   return ok;
@@ -366,6 +384,13 @@ void load_canned() {
   make_lists();
 }
 
+bool f2_available() { return g.mod && !g.cfg.video_only; }
+bool f2_enabled() { return f2_available() && g.cfg.debug_window; }
+bool toggle_f2() {
+  if (!f2_available() || !put("ui", "debug_window", g.cfg.debug_window ? "0" : "1")) return false;
+  g.cfg.debug_window = !g.cfg.debug_window;
+  return true;
+}
 bool has_mod() { return g.mod; }
 bool has_levels() { return g.levels; }
 const std::wstring& error() { return g.error; }
@@ -373,7 +398,7 @@ std::wstring ini_file() { return g.ini; }
 std::wstring levels_file() { return g.save; }
 
 Kind kind(Row r) { return kInfo[r].kind; }
-const wchar_t* label(Row r) { return kInfo[r].label; }
+const wchar_t* label(Row r) { return kInfo[r].label.get(); }
 const char* key(Row r) { return kInfo[r].key; }
 bool usable(Row r) { return kInfo[r].in_ini ? g.mod : g.levels; }
 
@@ -427,23 +452,45 @@ std::wstring name(Row r, int v) {
     return v >= 0 && v < (int)names.size() ? std::wstring(names.begin()[v]) : std::wstring();
   };
   switch (r) {
-    case kDisplay: return of({L"Полный экран", L"Без рамки", L"В окне"});
+    case kDisplay:
+      return of({lang::pick(L"Полный экран", L"Fullscreen"), lang::pick(L"Без рамки", L"Borderless"),
+                 lang::pick(L"В окне", L"Windowed")});
     case kResolution: {
       if (v < 0 || v >= (int)g.modes.size()) return L"";
       const Mode& m = g.modes[v];
-      return m.kind == 0 ? L"Рабочего стола" : m.kind == 1 ? L"Из меню игры" : std::to_wstring(m.w) + L" × " + std::to_wstring(m.h);
+      return m.kind == 0   ? lang::pick(L"Рабочего стола", L"Desktop")
+             : m.kind == 1 ? lang::pick(L"Из меню игры", L"Game menu")
+                           : std::to_wstring(m.w) + L" × " + std::to_wstring(m.h);
     }
-    case kSides: return of({L"Размыто", L"Темно", L"Растянуть фон", L"Растянуть всё"});
-    case kFov: return v <= 0 || v > 5 ? L"Как в игре" : std::to_wstring(kFovValues[v]) + L" %";
-    case kHud: return v <= 0 || v > 5 ? L"Как в игре" : std::to_wstring(kHudValues[v]) + L" %";
-    case kQuality: return of({L"Как в игре", L"Высокое", L"Максимум"});
-    case kFpsLimit: return v < 0 || v >= (int)g.fps.size() || g.fps[v] == 0 ? L"Нет" : std::to_wstring(g.fps[v]);
-    case kVsync: return of({L"Как в игре", L"Включена", L"Выключена"});
-    case kMusic: case kEffects: case kVoices: return std::to_wstring(v + 1) + L" из 5";
-    case kMovies: return v == 0 ? L"Как музыка" : v == kMoviesOriginal ? L"Как в оригинале" : std::to_wstring(v) + L" из 5";
-    case kStereo: return of({L"Стерео", L"Моно"});
-    case kIntro: return of({L"Показывать", L"Пропускать"});
-    default: return of({L"Выкл", L"Вкл"});
+    case kSides:
+      return of({lang::pick(L"Размыто", L"Blur"), lang::pick(L"Темно", L"Black"),
+                 lang::pick(L"Растянуть фон", L"Stretch background"), lang::pick(L"Растянуть всё", L"Stretch all")});
+    case kFov:
+      return v <= 0 || v > 5 ? lang::pick(L"Как в игре", L"Default") : std::to_wstring(kFovValues[v]) + L" %";
+    case kHud:
+      return v <= 0 || v > 5 ? lang::pick(L"Как в игре", L"Default") : std::to_wstring(kHudValues[v]) + L" %";
+    case kQuality:
+      return of({lang::pick(L"Как в игре", L"Default"), lang::pick(L"Высокое", L"High"),
+                 lang::pick(L"Максимум", L"Maximum")});
+    case kFpsLimit:
+      return v < 0 || v >= (int)g.fps.size() || g.fps[v] == 0 ? lang::pick(L"Нет", L"None") : std::to_wstring(g.fps[v]);
+    case kVsync:
+      return of(
+          {lang::pick(L"Как в игре", L"Default"), lang::pick(L"Включена", L"On"), lang::pick(L"Выключена", L"Off")});
+    case kMusic:
+    case kEffects:
+    case kVoices:
+      return std::to_wstring(v + 1) + lang::pick(L" из 5", L" of 5");
+    case kMovies:
+      return v == 0                 ? lang::pick(L"Как музыка", L"Follow music")
+             : v == kMoviesOriginal ? lang::pick(L"Как в оригинале", L"Original")
+                                    : std::to_wstring(v) + lang::pick(L" из 5", L" of 5");
+    case kStereo:
+      return of({lang::pick(L"Стерео", L"Stereo"), lang::pick(L"Моно", L"Mono")});
+    case kIntro:
+      return of({lang::pick(L"Показывать", L"Play"), lang::pick(L"Пропускать", L"Skip")});
+    default:
+      return of({lang::pick(L"Выкл", L"Off"), lang::pick(L"Вкл", L"On")});
   }
 }
 
@@ -562,33 +609,77 @@ bool reset(bool sound) {
 // --- УПРАВЛЕНИЕ ---------------------------------------------------------------------------
 
 bool has_keys() { return g.levels; }
-const wchar_t* action_label(int action) { return kActions[action].label; }
+const wchar_t* action_label(int action) { return kActions[action].label.get(); }
 const char* action_key(int action) { return kActions[action].key; }
 int key_code(int player, int action) { return g.key[player][kActions[action].slot]; }
 
 std::wstring key_name(int code) {
   static const struct {
     int code;
-    const wchar_t* name;
-  } kNames[] = {
-      {0x01, L"Esc"},         {0x0C, L"-"},            {0x0D, L"="},          {0x0E, L"Backspace"},
-      {0x0F, L"Tab"},         {0x1A, L"["},            {0x1B, L"]"},          {0x1C, L"Enter"},
-      {0x1D, L"Левый Ctrl"},  {0x27, L";"},            {0x28, L"'"},          {0x29, L"`"},
-      {0x2A, L"Левый Shift"}, {0x2B, L"\\"},           {0x33, L","},          {0x34, L"."},
-      {0x35, L"/"},           {0x36, L"Правый Shift"}, {0x37, L"Num *"},      {0x38, L"Левый Alt"},
-      {0x39, L"Пробел"},      {0x3A, L"Caps Lock"},    {0x45, L"Num Lock"},   {0x46, L"Scroll Lock"},
-      {0x47, L"Num 7"},       {0x48, L"Num 8"},        {0x49, L"Num 9"},      {0x4A, L"Num -"},
-      {0x4B, L"Num 4"},       {0x4C, L"Num 5"},        {0x4D, L"Num 6"},      {0x4E, L"Num +"},
-      {0x4F, L"Num 1"},       {0x50, L"Num 2"},        {0x51, L"Num 3"},      {0x52, L"Num 0"},
-      {0x53, L"Num ."},       {0x57, L"F11"},          {0x58, L"F12"},        {0x9C, L"Num Enter"},
-      {0x9D, L"Правый Ctrl"}, {0xB5, L"Num /"},        {0xB8, L"Правый Alt"}, {0xC5, L"Pause"},
-      {0xC7, L"Home"},        {0xC8, L"Стрелка вверх"},            {0xC9, L"Page Up"},    {0xCB, L"Стрелка влево"},
-      {0xCD, L"Стрелка вправо"},           {0xCF, L"End"},          {0xD0, L"Стрелка вниз"},          {0xD1, L"Page Down"},
-      {0xD2, L"Insert"},      {0xD3, L"Delete"},       {0xDB, L"Левый Win"},  {0xDC, L"Правый Win"},
-      {kMouseKey, L"ЛКМ"},    {kMouseKey + 1, L"ПКМ"}, {kMouseKey + 2, L"СКМ"}, {kMouseKey + 3, L"Мышь 4"},
-      {kMouseKey + 4, L"Мышь 5"}};
+    lang::Label<wchar_t> name;
+  } kNames[] = {{0x01, L"Esc"},
+                {0x0C, L"-"},
+                {0x0D, L"="},
+                {0x0E, L"Backspace"},
+                {0x0F, L"Tab"},
+                {0x1A, L"["},
+                {0x1B, L"]"},
+                {0x1C, L"Enter"},
+                {0x1D, {L"Левый Ctrl", L"Left Ctrl"}},
+                {0x27, L";"},
+                {0x28, L"'"},
+                {0x29, L"`"},
+                {0x2A, {L"Левый Shift", L"Left Shift"}},
+                {0x2B, L"\\"},
+                {0x33, L","},
+                {0x34, L"."},
+                {0x35, L"/"},
+                {0x36, {L"Правый Shift", L"Right Shift"}},
+                {0x37, L"Num *"},
+                {0x38, {L"Левый Alt", L"Left Alt"}},
+                {0x39, {L"Пробел", L"Space"}},
+                {0x3A, L"Caps Lock"},
+                {0x45, L"Num Lock"},
+                {0x46, L"Scroll Lock"},
+                {0x47, L"Num 7"},
+                {0x48, L"Num 8"},
+                {0x49, L"Num 9"},
+                {0x4A, L"Num -"},
+                {0x4B, L"Num 4"},
+                {0x4C, L"Num 5"},
+                {0x4D, L"Num 6"},
+                {0x4E, L"Num +"},
+                {0x4F, L"Num 1"},
+                {0x50, L"Num 2"},
+                {0x51, L"Num 3"},
+                {0x52, L"Num 0"},
+                {0x53, L"Num ."},
+                {0x57, L"F11"},
+                {0x58, L"F12"},
+                {0x9C, L"Num Enter"},
+                {0x9D, {L"Правый Ctrl", L"Right Ctrl"}},
+                {0xB5, L"Num /"},
+                {0xB8, {L"Правый Alt", L"Right Alt"}},
+                {0xC5, L"Pause"},
+                {0xC7, L"Home"},
+                {0xC8, {L"Стрелка вверх", L"Up arrow"}},
+                {0xC9, L"Page Up"},
+                {0xCB, {L"Стрелка влево", L"Left arrow"}},
+                {0xCD, {L"Стрелка вправо", L"Right arrow"}},
+                {0xCF, L"End"},
+                {0xD0, {L"Стрелка вниз", L"Down arrow"}},
+                {0xD1, L"Page Down"},
+                {0xD2, L"Insert"},
+                {0xD3, L"Delete"},
+                {0xDB, {L"Левый Win", L"Left Win"}},
+                {0xDC, {L"Правый Win", L"Right Win"}},
+                {kMouseKey, {L"ЛКМ", L"LMB"}},
+                {kMouseKey + 1, {L"ПКМ", L"RMB"}},
+                {kMouseKey + 2, {L"СКМ", L"MMB"}},
+                {kMouseKey + 3, {L"Мышь 4", L"Mouse 4"}},
+                {kMouseKey + 4, {L"Мышь 5", L"Mouse 5"}}};
   for (const auto& k : kNames)
-    if (k.code == code) return k.name;
+    if (k.code == code) return k.name.get();
   static const wchar_t kRows[] = L"QWERTYUIOP\0\0\0\0ASDFGHJKL";  // 0x10..0x26
   if (code >= 0x02 && code <= 0x0B) return std::wstring(1, L"1234567890"[code - 0x02]);
   if (code >= 0x10 && code <= 0x26 && kRows[code - 0x10]) return std::wstring(1, kRows[code - 0x10]);
@@ -596,14 +687,16 @@ std::wstring key_name(int code) {
   if (code >= 0x3B && code <= 0x44) return L"F" + std::to_wstring(code - 0x3B + 1);
   if (code <= 0) return L"—";
   wchar_t buf[16];
-  swprintf(buf, 16, L"код 0x%02X", code);
+  swprintf(buf, 16, lang::pick(L"код 0x%02X", L"code 0x%02X"), code);
   return buf;
 }
 
 std::wstring key_text(int player, int action) {
   std::wstring text = key_name(key_code(player, action));
   if (!g.mod || !g.cfg.mouse_on) return text;
-  static const wchar_t* kShort[kMouseButtons] = {L"ЛКМ", L"ПКМ", L"СКМ", L"М4", L"М5"};
+  const wchar_t* kShort[kMouseButtons] = {lang::pick(L"ЛКМ", L"LMB"), lang::pick(L"ПКМ", L"RMB"),
+                                          lang::pick(L"СКМ", L"MMB"), lang::pick(L"М4", L"M4"),
+                                          lang::pick(L"М5", L"M5")};
   for (int b = 0; b < kMouseButtons; ++b)  // ([mouse] left=attack: the button works as well as the key)
     if (g.cfg.mouse_slot[b] == kActions[action].slot && g.cfg.mouse_player[b] == player + 1) text += std::wstring(L" +") + kShort[b];
   return text;

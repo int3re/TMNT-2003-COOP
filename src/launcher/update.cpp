@@ -15,7 +15,20 @@
 
 #include "common/game_dir.h"
 
+#include "common/desktop_language.h"
+
 namespace update {
+std::wstring format_date(int y, int m, int d, bool en) {
+  static constexpr lang::Label<wchar_t> kMonths[] = {
+      {L"января", L"January"},  {L"февраля", L"February"}, {L"марта", L"March"},
+      {L"апреля", L"April"},    {L"мая", L"May"},          {L"июня", L"June"},
+      {L"июля", L"July"},       {L"августа", L"August"},   {L"сентября", L"September"},
+      {L"октября", L"October"}, {L"ноября", L"November"},  {L"декабря", L"December"}};
+  if (m < 1 || m > 12 || d < 1 || d > 31) return L"";
+  const auto& month = kMonths[m - 1];
+  return std::to_wstring(d) + L" " + (en ? month.en : month.ru) + L" " + std::to_wstring(y);
+}
+
 namespace {
 
 // --- text ---------------------------------------------------------------------
@@ -127,13 +140,10 @@ std::string trimmed(std::string s) {
 }
 
 // "2026-11-20T15:04:33Z" -> "20 ноября 2026".
-std::wstring date_of(const std::string& iso) {
-  static const wchar_t* kMonths[] = {L"января", L"февраля", L"марта", L"апреля", L"мая", L"июня",
-                                     L"июля", L"августа", L"сентября", L"октября", L"ноября", L"декабря"};
+std::wstring date_of(const std::string& iso, bool en) {
   if (iso.size() < 10 || iso[4] != '-' || iso[7] != '-') return L"";
   int y = atoi(iso.substr(0, 4).c_str()), m = atoi(iso.substr(5, 2).c_str()), d = atoi(iso.substr(8, 2).c_str());
-  if (m < 1 || m > 12 || d < 1 || d > 31) return L"";
-  return std::to_wstring(d) + L" " + kMonths[m - 1] + L" " + std::to_wstring(y);
+  return format_date(y, m, d, en);
 }
 
 bool is_hex64(const std::string& s) {
@@ -172,6 +182,8 @@ void from_lines(const std::string& text, Release& out) {
   std::istringstream lines(text);
   std::string line;
   out.notes.clear();
+  out.notes_en.clear();
+  out.title_en.clear();
   while (std::getline(lines, line)) {
     line = trimmed(line);
     size_t eq = line.find('=');
@@ -179,13 +191,20 @@ void from_lines(const std::string& text, Release& out) {
     const std::string key = line.substr(0, eq), value = trimmed(line.substr(eq + 1));
     if (key == "protocol") out.protocol = atoi(value.c_str());
     else if (key == "protocol_since") out.protocol_since = widen(value);
-    else if (key == "date") out.date = date_of(value);
-    else if (key == "setup") out.setup = widen(value);
+    else if (key == "date") {
+      out.date = date_of(value, false);
+      out.date_en = date_of(value, true);
+    } else if (key == "setup")
+      out.setup = widen(value);
     else if (key == "setup_size") out.setup_size = _strtoui64(value.c_str(), nullptr, 10);
     else if (key == "setup_sha256") out.setup_sha256 = is_hex64(lower(value)) ? widen(lower(value)) : L"";
     else if (key == "launcher") out.launcher = widen(value);
     else if (key == "launcher_size") out.launcher_size = _strtoui64(value.c_str(), nullptr, 10);
     else if (key == "launcher_sha256") out.launcher_sha256 = is_hex64(lower(value)) ? widen(lower(value)) : L"";
+    else if (key == "title_en")
+      out.title_en = widen(value);
+    else if (key == "note_en" && out.notes_en.size() < 4)
+      out.notes_en.push_back(widen(value));
     else if (key == "title") out.title = widen(value);
     else if (key == "note" && out.notes.size() < 4) out.notes.push_back(widen(value));
   }
@@ -272,7 +291,9 @@ bool from_feed(const std::string& atom, const std::wstring& tag, Release& out) {
     if (entry.empty()) return false;
     at = end;
     if (entry.find(want) == std::string::npos) continue;
-    out.date = date_of(between(entry, "<updated>", "</updated>"));
+    const std::string iso = between(entry, "<updated>", "</updated>");
+    out.date = date_of(iso, false);
+    out.date_en = date_of(iso, true);
     size_t open = entry.find("<content");
     if (open == std::string::npos) return true;
     open = entry.find('>', open);
@@ -418,14 +439,15 @@ bool run_setup(const std::wstring& setup, const wchar_t* action, const std::wstr
   const std::wstring log = gamedir::join(cache_dir(), L"setup-log.txt");
   DeleteFileW(log.c_str());
   SetEnvironmentVariableW(L"TMNTNET_SETUP_LOG", log.c_str());
-  const std::wstring args = std::wstring(L"/quiet ") + action + L" \"" + dir + L"\"";
+  const std::wstring args = std::wstring(L"/quiet /lang ") + desktop::code() + L" " + action + L" \"" + dir + L"\"";
   HANDLE process = nullptr;
   if (can_write(dir)) {
     std::wstring cmd = L"\"" + setup + L"\" " + args;
     STARTUPINFOW si{sizeof(si)};
     PROCESS_INFORMATION pi{};
     if (!CreateProcessW(setup.c_str(), &cmd[0], nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
-      what = L"установщик не запустился (ошибка " + std::to_wstring(GetLastError()) + L")";
+      what = lang::pick(L"установщик не запустился (ошибка ", L"could not start the installer (error ") +
+             std::to_wstring(GetLastError()) + L")";
       return false;
     }
     CloseHandle(pi.hThread);
@@ -438,8 +460,11 @@ bool run_setup(const std::wstring& setup, const wchar_t* action, const std::wstr
     sei.lpParameters = args.c_str();
     sei.nShow = SW_HIDE;
     if (!ShellExecuteExW(&sei) || !sei.hProcess) {
-      what = GetLastError() == ERROR_CANCELLED ? L"папка игры защищена от записи: нужно разрешение администратора"
-                                               : L"установщик не запустился (ошибка " + std::to_wstring(GetLastError()) + L")";
+      what = GetLastError() == ERROR_CANCELLED
+                 ? lang::pick(L"папка игры защищена от записи: нужно разрешение администратора",
+                              L"the game folder is write-protected. Administrator permission is required")
+                 : lang::pick(L"установщик не запустился (ошибка ", L"could not start the installer (error ") +
+                       std::to_wstring(GetLastError()) + L")";
       return false;
     }
     process = sei.hProcess;
@@ -456,7 +481,9 @@ bool run_setup(const std::wstring& setup, const wchar_t* action, const std::wstr
     line = trimmed(line);
     if (!line.empty()) last = line;
   }
-  what = last.empty() ? L"установщик сообщил об ошибке (код " + std::to_wstring(code) + L")" : widen(last);
+  what = last.empty() ? lang::pick(L"установщик сообщил об ошибке (код ", L"installer error (code ") +
+                            std::to_wstring(code) + L")"
+                      : widen(last);
   return false;
 }
 

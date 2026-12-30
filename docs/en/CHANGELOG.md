@@ -8,7 +8,17 @@ details with addresses are in [re/notes.md](../../re/notes.md).
 
 > **Network compatibility.** All players must have a version with the same protocol number
 > (the mod itself refuses with a clear message if the protocols differ). Right now it is protocol 13:
-> versions 0.16.0 and 0.17.0. (Protocol 12: versions 0.13.8, 0.13.9, 0.14.0, 0.15.0 and 0.15.1.)
+> versions 0.16.0 through 0.18.0. (Protocol 12: versions 0.13.8, 0.13.9, 0.14.0, 0.15.0 and 0.15.1.)
+
+- **0.18.0** (2026-12-30). English and Russian in the launcher, installer and F2 panel.
+  - [#3](https://github.com/int3re/TMNT-2003-COOP/issues/3) The launcher and setup share a
+    language preference. Use **RU** or **EN** in the launcher or switch in setup.
+    The launcher also reads translated release titles, dates and notes.
+  - Enable F2 in [launcher settings](LAUNCHER.md#settings) before starting the game.
+    Choose **Auto**, **English** or **Русский** in F2. It updates immediately and saves
+    the choice for the mod's game menu entries on the next launch.
+  - Tested both F2 languages on the US copy, setup and saved preferences, 25 launcher scenarios, ENet and mock Steam.
+  - Protocol 13 is unchanged. The EU executable remains untested.
 
 - **0.17.0** (2026-12-30). English menus and graphics-only mode.
   - [#1](https://github.com/int3re/TMNT-2003-COOP/issues/1) and

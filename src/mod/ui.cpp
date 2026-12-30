@@ -22,6 +22,8 @@
 #include "mod/main_menu.h"
 #include "mod/native_menu.h"
 
+#include "common/ui_language.h"
+
 namespace ui {
 namespace {
 
@@ -66,71 +68,104 @@ void dot(const ImVec4& color) {
 
 HostStatus g_st;  // this frame's, for the pages
 
+// The network worker also uses these reasons as retry states. Translate
+// them only when presenting them, so an open F2 page can change language.
+const char* steam_reason(const std::string& reason) {
+  if (!lang::english()) return reason.c_str();
+  static constexpr lang::Label<char> reasons[] = {
+      {"Steam ещё не запускался", "Steam has not started yet"},
+      {"steam_api.dll не той разрядности (нужна 32-битная)", "steam_api.dll must be 32-bit"},
+      {"нет steam_api.dll рядом с tmntnet", "steam_api.dll is missing from the tmntnet folder"},
+      {"steam_api.dll слишком старая", "steam_api.dll is out of date"},
+      {"Steam не запущен", "Steam is not running"},
+      {"Steam не дал подключиться (см. tmntnet.log)", "Steam could not connect (see tmntnet.log)"},
+      {"эта сборка tmntnet без поддержки Steam", "this build does not include Steam support"},
+      {"не удалось запустить сеть Steam (см. tmntnet.log)", "Steam networking failed (see tmntnet.log)"}};
+  for (const auto& r : reasons)
+    if (r.ru == reason) return r.en;
+  return reason.c_str();
+}
+
 void draw_network_page() {
   const HostStatus& st = g_st;
   if (!g_cfg.is_host()) {
     ImGui::TextWrapped(
-        "На этом ПК tmntnet настроен как клиент (role=client в tmntnet.ini). Чтобы принимать "
-        "второго игрока, установите мод на этот ПК как хост (tmntnet-setup.exe).");
+        lang::pick("На этом ПК tmntnet настроен как клиент (role=client в tmntnet.ini). Чтобы принимать "
+                   "второго игрока, установите мод на этот ПК как хост (tmntnet-setup.exe).",
+                   "This PC is set up as a client (role=client in tmntnet.ini). To host another player, install the "
+                   "mod as a host using tmntnet-setup.exe."));
   } else if (!st.started) {
-    ImGui::TextColored(kMuted, "Запускаем сеть...");
+    ImGui::TextColored(kMuted, lang::pick("Запускаем сеть...", "Starting network..."));
   } else if (!st.running) {
-    ImGui::TextColored(kAmber, "Сеть не запущена: порт %u занят или недоступен.", g_cfg.port);
-    if (!st.steam_note.empty()) ImGui::TextColored(kMuted, "Steam: %s.", st.steam_note.c_str());
-    ImGui::TextColored(kMuted, "Подробности в tmntnet.log.");
+    ImGui::TextColored(kAmber,
+                       lang::pick("Сеть не запущена: порт %u занят или недоступен.",
+                                  "Network unavailable. Port %u is busy or inaccessible."),
+                       g_cfg.port);
+    if (!st.steam_note.empty()) ImGui::TextColored(kMuted, "Steam: %s.", steam_reason(st.steam_note));
+    ImGui::TextColored(kMuted, lang::pick("Подробности в tmntnet.log.", "See tmntnet.log for details."));
   } else {
-    section("Второй игрок");
+    section(lang::pick("Второй игрок", "Player 2"));
     if (st.p2) {
       dot(st.p2_input_live ? kGreen : kAmber);
-      ImGui::Text("%s подключён", st.p2_name.c_str());
-      ImGui::TextColored(kMuted, "%s %s   пинг %u мс   %s", st.p2_via == "Steam" ? "через" : "адрес",
-                         st.p2_addr.c_str(), st.rtt_ms, st.p2_input_live ? "ввод идёт" : "нет ввода");
-      if (ImGui::Button("Отключить игрока")) host_kick(-1);
+      ImGui::Text(lang::pick("%s подключён", "%s connected"), st.p2_name.c_str());
+      ImGui::TextColored(
+          kMuted, lang::pick("%s %s   пинг %u мс   %s", "%s %s   ping %u ms   %s"),
+          st.p2_via == "Steam" ? lang::pick("через", "via") : lang::pick("адрес", "address"), st.p2_addr.c_str(),
+          st.rtt_ms,
+          st.p2_input_live ? lang::pick("ввод идёт", "receiving input") : lang::pick("нет ввода", "no input"));
+      if (ImGui::Button(lang::pick("Отключить игрока", "Disconnect player"))) host_kick(-1);
     } else {
       int dots = (int)(net::now_ms() / 400 % 4);
       dot(kMuted);
-      ImGui::Text("Ждём второго игрока%.*s", dots, "...");
+      ImGui::Text(lang::pick("Ждём второго игрока%.*s", "Waiting for player 2%.*s"), dots, "...");
     }
 
-    section("Как подключиться другу");
+    section(lang::pick("Как подключиться другу", "How to join"));
     if (st.steam) {
       ImGui::TextWrapped(
-          "Через интернет: друг запускает tmntnet-client при включённом Steam, эта игра будет у "
-          "него в списке Steam. %s",
-          g_cfg.lobby_type == "public" ? "Лобби видно всем." : "Лобби видно только вашим друзьям в Steam.");
-      ImGui::TextColored(kMuted, "Вы в Steam: %s   SteamID64 %llu", st.steam_name.c_str(),
-                         (unsigned long long)st.steam_id);
+          lang::pick("Через интернет: друг запускает tmntnet-client при включённом Steam, эта игра будет у "
+                     "него в списке Steam. %s",
+                     "Online, have your friend run tmntnet-client with Steam open. This game will appear in their "
+                     "Steam list. %s"),
+          g_cfg.lobby_type == "public"
+              ? lang::pick("Лобби видно всем.", "The lobby is public.")
+              : lang::pick("Лобби видно только вашим друзьям в Steam.", "Only your Steam friends can see the lobby."));
+      ImGui::TextColored(kMuted, lang::pick("Вы в Steam: %s   SteamID64 %llu", "Steam account %s   SteamID64 %llu"),
+                         st.steam_name.c_str(), (unsigned long long)st.steam_id);
       ImGui::SameLine();
-      if (ImGui::SmallButton("Копировать SteamID")) {
+      if (ImGui::SmallButton(lang::pick("Копировать SteamID", "Copy SteamID"))) {
         std::string id = std::to_string(st.steam_id);
         ImGui::SetClipboardText(id.c_str());
-        toast("SteamID64 скопирован: " + id);
+        toast(lang::pick("SteamID64 скопирован: ", "Copied SteamID64 — ") + id);
       }
       if (!st.lobby_id) {
-        ImGui::TextColored(kAmber, "Создаём лобби Steam...");
+        ImGui::TextColored(kAmber, lang::pick("Создаём лобби Steam...", "Creating Steam lobby..."));
       } else {
-        ImGui::TextColored(kMuted, "Лобби %llu%s", (unsigned long long)st.lobby_id,
-                           st.steam_mock ? "   (тестовый мок Steam)" : "");
+        ImGui::TextColored(kMuted, lang::pick("Лобби %llu%s", "Lobby %llu%s"), (unsigned long long)st.lobby_id,
+                           st.steam_mock ? lang::pick("   (тестовый мок Steam)", "   (mock Steam)") : "");
         ImGui::SameLine();
-        if (ImGui::SmallButton("Копировать ID лобби")) {
+        if (ImGui::SmallButton(lang::pick("Копировать ID лобби", "Copy lobby ID"))) {
           std::string id = std::to_string(st.lobby_id);
           ImGui::SetClipboardText(id.c_str());
-          toast("ID лобби скопирован: " + id);
+          toast(lang::pick("ID лобби скопирован: ", "Copied lobby ID — ") + id);
         }
         // Steam's own invite dialog needs the overlay, which tmntnet keeps off.
         if (!st.friends.empty()) {
-          ImGui::TextColored(kMuted, "Пригласить друга (придёт обычное приглашение Steam):");
+          ImGui::TextColored(kMuted, lang::pick("Пригласить друга (придёт обычное приглашение Steam):",
+                                                "Invite a friend through Steam"));
           size_t shown = std::min<size_t>(st.friends.size(), 6);
           for (size_t i = 0; i < shown; ++i) {
             const lobby::Friend& f = st.friends[i];
             ImGui::PushID((int)i);
-            if (ImGui::SmallButton("Пригласить")) {
+            if (ImGui::SmallButton(lang::pick("Пригласить", "Invite"))) {
               host_invite(f.id);
-              toast("Приглашение отправлено: " + f.name);
+              toast(lang::pick("Приглашение отправлено: ", "Invitation sent to ") + f.name);
             }
             ImGui::SameLine();
             if (f.playing_480)
-              ImGui::TextColored(kGreen, "%s   (запущен tmntnet / Spacewar)", f.name.c_str());
+              ImGui::TextColored(kGreen,
+                                 lang::pick("%s   (запущен tmntnet / Spacewar)", "%s   (running tmntnet / Spacewar)"),
+                                 f.name.c_str());
             else
               ImGui::TextUnformatted(f.name.c_str());
             ImGui::PopID();
@@ -139,12 +174,13 @@ void draw_network_page() {
       }
       ImGui::Spacing();
     } else if (!st.steam_note.empty()) {
-      ImGui::TextColored(kMuted, "Steam выключен: %s.", st.steam_note.c_str());
+      ImGui::TextColored(kMuted, lang::pick("Steam выключен: %s.", "Steam is off. %s."), steam_reason(st.steam_note));
     }
   }
   if (g_cfg.is_host() && st.running && st.enet) {
     ImGui::TextWrapped(
-        "В одной сети (или через VPN) игра будет в списке клиента сама. Иначе введите код:");
+        lang::pick("В одной сети (или через VPN) игра будет в списке клиента сама. Иначе введите код:",
+                   "On LAN or VPN the client finds the game automatically. Otherwise use a code below."));
     ImGui::Spacing();
     static std::vector<net::LocalAddr> addrs;
     static uint32_t addrs_at = 0;
@@ -167,32 +203,54 @@ void draw_network_page() {
         ImGui::TextColored(kMuted, "%s  %s", ip, a.adapter.c_str());
         ImGui::TableNextColumn();
         ImGui::PushID((int)i);
-        if (ImGui::SmallButton("Копировать")) {
+        if (ImGui::SmallButton(lang::pick("Копировать", "Copy"))) {
           ImGui::SetClipboardText(code.c_str());
-          toast("Код скопирован: " + code);
+          toast(lang::pick("Код скопирован: ", "Copied code — ") + code);
         }
         ImGui::PopID();
       }
       ImGui::EndTable();
     }
-    if (addrs.empty()) ImGui::TextColored(kAmber, "Нет активных сетевых адаптеров.");
+    if (addrs.empty())
+      ImGui::TextColored(kAmber, lang::pick("Нет активных сетевых адаптеров.", "No active network adapters."));
   }
   if (g_cfg.is_host() && st.running) {
-    section("Дальше");
+    section(lang::pick("Дальше", "Next steps"));
     ImGui::TextWrapped(
-        "Закройте это окно и выберите Story Mode на двоих. P1 выбирает свою черепашку, затем "
-        "второй игрок выбирает свою со своего ПК. Если он не подключён, мод выберет за него.");
+        lang::pick("Закройте это окно и выберите Story Mode на двоих. P1 выбирает свою черепашку, затем "
+                   "второй игрок выбирает свою со своего ПК. Если он не подключён, мод выберет за него.",
+                   "Close this window and select Story Mode for two players. P1 chooses a turtle, then P2 chooses one "
+                   "on their PC. The mod picks for P2 if they are offline."));
   }
 }
 
 struct Tab {
-  const char* name;
+  lang::Label<char> name;
   void (*draw)();
 };
-std::vector<Tab> g_tabs{{"Сетевая игра", &draw_network_page}};
+std::vector<Tab> g_tabs{{{"Сетевая игра###network", "Network###network"}, &draw_network_page}};
 int g_tab = 0;             // the page on screen
 int g_select = -1;         // bring this page up on the next frame
 int g_escape_frame = -10;  // a page used Esc itself in this frame
+
+// The native menu uses prebuilt textures. F2 can switch immediately,
+// while the native labels are rebuilt on the next launch.
+void language_selector() {
+  int choice = g_cfg.language == "en" ? 1 : g_cfg.language == "ru" ? 2 : 0;
+  const char* names[] = {lang::pick("Авто", "Auto"), "English", "Русский"};
+  ImGui::SetNextItemWidth(ImGui::GetFontSize() * 6.6f);
+  if (!ImGui::Combo("##language", &choice, names, 3)) return;
+  const char* code = choice == 1 ? "en" : choice == 2 ? "ru" : "auto";
+  if (!ini_set(module_dir(nullptr) + L"tmntnet.ini", "ui", "language", code)) {
+    toast(lang::pick("Не удалось записать tmntnet.ini", "Could not save tmntnet.ini"));
+    return;
+  }
+  g_cfg.language = code;
+  lang::select(choice == 1 || (choice == 0 && !game_text::russian_labels()));
+  LOGI("F2: language=%s", code);
+  if (lang::english() != game_text::english())
+    toast(lang::pick("Меню игры сменит язык после перезапуска", "Restart the game to update its menus"));
+}
 
 void draw_window(float W, float H) {
   const ImGuiStyle& style = ImGui::GetStyle();
@@ -204,7 +262,8 @@ void draw_window(float W, float H) {
                            ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings;
   bool open = true;
   ImGui::PushFont(g_bold, 0.0f);
-  bool visible = ImGui::Begin("Сетевая игра и настройки###tmntnet", &open, flags);
+  bool visible =
+      ImGui::Begin(lang::pick("Сетевая игра и настройки###tmntnet", "Network and settings###tmntnet"), &open, flags);
   ImGui::PopFont();
   if (visible) {
     // The buttons stay at the bottom; a long page scrolls above them.
@@ -212,7 +271,7 @@ void draw_window(float W, float H) {
     if (ImGui::BeginTabBar("pages")) {
       for (int i = 0; i < (int)g_tabs.size(); ++i) {
         ImGuiTabItemFlags f = g_select == i ? ImGuiTabItemFlags_SetSelected : 0;
-        if (ImGui::BeginTabItem(g_tabs[i].name, nullptr, f)) {
+        if (ImGui::BeginTabItem(g_tabs[i].name.get(), nullptr, f)) {
           g_tab = i;
           if (ImGui::BeginChild("page", ImVec2(0, -footer), ImGuiChildFlags_NavFlattened))
             g_tabs[i].draw();
@@ -231,9 +290,16 @@ void draw_window(float W, float H) {
     ImGui::Spacing();
     ImGui::Separator();
     ImGui::Spacing();
-    if (ImGui::Button("Закрыть")) open = false;
+    if (ImGui::Button(lang::pick("Закрыть", "Close"))) open = false;
     ImGui::SameLine();
-    ImGui::TextColored(kMuted, "Esc или F2   ·   F12 скриншот   ·   tmntnet " TMNTNET_VERSION);
+    ImGui::TextUnformatted(lang::pick("Язык", "Language"));
+    ImGui::SameLine();
+    language_selector();
+    ImGui::SameLine();
+    if (ImGui::GetContentRegionAvail().x > ImGui::GetFontSize() * 17)
+      ImGui::TextColored(kMuted,
+                         lang::pick("Esc / F2   ·   F12 скриншот   ·   %s", "Esc / F2   ·   F12 screenshot   ·   %s"),
+                         TMNTNET_VERSION);
     bool escape_free = ImGui::GetFrameCount() - g_escape_frame > 2;
     if ((escape_free && ImGui::IsKeyPressed(ImGuiKey_Escape, false)) ||
         ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))
@@ -256,15 +322,15 @@ void draw_main_menu_entry(const HostStatus& st, float W, float H) {
   ImGui::SetNextWindowBgAlpha(0.80f);
   if (ImGui::Begin("##netentry", nullptr, overlay_flags())) {
     ImGui::PushFont(g_bold, ImGui::GetStyle().FontSizeBase * 1.1f);
-    if (ImGui::Button("СЕТЕВАЯ ИГРА  [F2]")) toggle();
+    if (ImGui::Button(lang::pick("СЕТЕВАЯ ИГРА  [F2]", "NETWORK  [F2]"))) toggle();
     ImGui::PopFont();
     ImGui::SameLine();
     if (!g_cfg.is_host())
-      ImGui::TextColored(kMuted, "клиент");
+      ImGui::TextColored(kMuted, lang::pick("клиент", "client"));
     else if (st.p2)
-      ImGui::TextColored(kGreen, "игрок 2: %s", st.p2_name.c_str());
+      ImGui::TextColored(kGreen, lang::pick("игрок 2: %s", "player 2 · %s"), st.p2_name.c_str());
     else
-      ImGui::TextColored(kMuted, "ждём игрока 2");
+      ImGui::TextColored(kMuted, lang::pick("ждём игрока 2", "waiting for player 2"));
   }
   ImGui::End();
 }
@@ -303,7 +369,8 @@ void draw_menu_hint(float W, float H) {
   main_menu::Label l = main_menu::label();
   if (!l.visible) return;
   const char* key = "F2";
-  const char* text = "  сетевая игра и настройки: экран, звук, управление";
+  const char* text =
+      lang::pick("  сетевая игра и настройки: экран, звук, управление", "  network, display, sound and controls");
   float size = std::round(std::max(14.0f, H / 40.0f));
   ImFont* font = g_bold;
   ImVec2 ks = font->CalcTextSizeA(size, FLT_MAX, 0.0f, key);
@@ -324,7 +391,7 @@ void draw_badge(const HostStatus& st, float W) {
   ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 0.75f);
   if (ImGui::Begin("##p2badge", nullptr, overlay_flags() | ImGuiWindowFlags_NoInputs)) {
     dot(st.p2_input_live ? kGreen : kAmber);
-    ImGui::Text("P2 %s · %u мс", st.p2_name.c_str(), st.rtt_ms);
+    ImGui::Text(lang::pick("P2 %s · %u мс", "P2 %s · %u ms"), st.p2_name.c_str(), st.rtt_ms);
   }
   ImGui::End();
   ImGui::PopFont();
@@ -437,7 +504,10 @@ void show_waiting(const HostStatus& st) {
 
 }  // namespace
 
-void install(const Config& cfg) { g_cfg = cfg; }
+void install(const Config& cfg) {
+  g_cfg = cfg;
+  lang::select(game_text::english());
+}
 
 void section(const char* title) {
   ImGui::Spacing();
@@ -579,7 +649,7 @@ void toast(const std::string& text) {
   ReleaseSRWLockExclusive(&g_toast_lock);
 }
 
-int add_tab(const char* name, void (*draw)()) {
+int add_tab(lang::Label<char> name, void (*draw)()) {
   g_tabs.push_back(Tab{name, draw});
   return (int)g_tabs.size() - 1;
 }

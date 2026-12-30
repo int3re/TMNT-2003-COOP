@@ -22,6 +22,8 @@
 #include "mod/ui.h"
 #include "mod/widescreen.h"
 
+#include "common/ui_language.h"
+
 namespace settings_ui {
 namespace {
 
@@ -33,12 +35,6 @@ bool g_save_failed = false;  // tmntnet.ini is not writable (Program Files?)
 const ImVec4 kGreen(0.36f, 0.72f, 0.24f, 1.0f);
 const ImVec4 kAmber(0.98f, 0.75f, 0.25f, 1.0f);
 const ImVec4 kMuted(0.70f, 0.72f, 0.68f, 1.0f);
-
-#define AUTOSAVE_NOTE                                                                                     \
-  "Сама игра сохраняется только в конце главы и спрашивает «ВЫ ХОТИТЕ СОХРАНИТЬСЯ?» с курсором на «НЕТ». "  \
-  "С галочкой мод записывает savegame.dat после каждого уровня (внизу появится «Игра сохранена»), а "     \
-  "АВТОЗАПИСЬ игры (ПАРАМЕТРЫ → ПРОЧИЕ ПАРАМЕТРЫ) включена: в конце главы игра сохраняется без вопроса. " \
-  "Прошлое сохранение остаётся рядом как savegame.dat.bak."
 
 void save(const char* section, const char* key, const std::string& value) {
   if (ini_set(g_ini, section, key, value)) {
@@ -87,10 +83,12 @@ std::string size_text(int w, int h) { return std::to_string(w) + "x" + std::to_s
 void footer() {
   if (g_restart) {
     ImGui::Spacing();
-    ImGui::TextColored(kAmber, "Часть изменений вступит в силу после перезапуска игры.");
+    ImGui::TextColored(kAmber, lang::pick("Часть изменений вступит в силу после перезапуска игры.",
+                                          "Some changes take effect after restarting the game."));
   }
   if (g_save_failed)
-    ImGui::TextColored(kAmber, "Не удалось сохранить tmntnet.ini: нет прав на запись в папку игры.");
+    ImGui::TextColored(kAmber, lang::pick("Не удалось сохранить tmntnet.ini: нет прав на запись в папку игры.",
+                                          "Could not write tmntnet.ini. Check access to the game folder."));
 }
 
 // --- Screen --------------------------------------------------------------------
@@ -110,13 +108,19 @@ void display_page() {
     vsync = g_cfg.vsync;
     fps = g_cfg.fps_limit;
   }
-  set_column({"Режим", "Размер окна", "Разрешение", "Интерфейс в игре", "Меню, ролики, картинки",
-              "Поля по бокам", "Вертикальная синхронизация", "Ограничение кадров"});
+  set_column({lang::pick("Режим", "Mode"), lang::pick("Размер окна", "Window size"),
+              lang::pick("Разрешение", "Resolution"), lang::pick("Интерфейс в игре", "In-game HUD"),
+              lang::pick("Меню, ролики, картинки", "Menus and movies"), lang::pick("Поля по бокам", "Side bars"),
+              lang::pick("Вертикальная синхронизация", "Vertical sync"),
+              lang::pick("Ограничение кадров", "FPS limit")});
   const float combo = ImGui::GetFontSize() * 11.0f;
 
-  ui::section("Окно");
+  ui::section(lang::pick("Окно", "Window"));
   int before = mode;
-  if (choice("Режим", &mode, {"Полный экран", "Без рамок", "В окне"}) && mode != before) {
+  if (choice(lang::pick("Режим", "Mode"), &mode,
+             {lang::pick("Полный экран", "Fullscreen"), lang::pick("Без рамок", "Borderless"),
+              lang::pick("В окне", "Windowed")}) &&
+      mode != before) {
     static const char* kNames[] = {"fullscreen", "borderless", "windowed"};
     save("video", "display", kNames[mode]);
     if (!display::switch_mode(mode)) g_restart = true;
@@ -128,12 +132,14 @@ void display_page() {
       for (int i = 1; i < 5; ++i)
         if (kSizes[i][0] == g_cfg.window_w && kSizes[i][1] == g_cfg.window_h) window = i;
     }
-    label("Размер окна");
-    std::string cur = window ? size_text(kSizes[window][0], kSizes[window][1]) : "по разрешению игры";
+    label(lang::pick("Размер окна", "Window size"));
+    std::string cur = window ? size_text(kSizes[window][0], kSizes[window][1])
+                             : lang::pick("по разрешению игры", "match game resolution");
     ImGui::SetNextItemWidth(combo);
     if (ImGui::BeginCombo("##window", cur.c_str())) {
       for (int i = 0; i < 5; ++i) {
-        std::string text = i ? size_text(kSizes[i][0], kSizes[i][1]) : "по разрешению игры";
+        std::string text =
+            i ? size_text(kSizes[i][0], kSizes[i][1]) : lang::pick("по разрешению игры", "match game resolution");
         if (ImGui::Selectable(text.c_str(), window == i)) {
           window = i;
           display::set_window_size(kSizes[i][0], kSizes[i][1]);
@@ -143,15 +149,18 @@ void display_page() {
       ImGui::EndCombo();
     }
     ImGui::SameLine(0.0f, ImGui::GetStyle().ItemSpacing.x * 2.5f);
-    if (ImGui::Checkbox("тянуть мышью", &resize)) {
+    if (ImGui::Checkbox(lang::pick("тянуть мышью", "drag to resize"), &resize)) {
       display::set_window_resize(resize);
       save("video", "window_resize", resize ? "1" : "0");
     }
   }
-  note("«Без рамок» — окно во весь экран: Alt+Tab без мигания. Alt+Enter в игре переключает «без рамок» "
-       "и «в окне».");
+  note(
+      lang::pick("«Без рамок» — окно во весь экран: Alt+Tab без мигания. Alt+Enter в игре переключает «без рамок» "
+                 "и «в окне».",
+                 "Borderless fills the screen and avoids flicker when switching apps. Press Alt+Enter to switch "
+                 "between borderless and windowed."));
 
-  ui::section("Изображение");
+  ui::section(lang::pick("Изображение", "Picture"));
   std::vector<std::pair<int, int>> modes = widescreen::video_modes();
   std::pair<int, int> now = widescreen::current_mode();
   if (res < 0) {
@@ -160,11 +169,12 @@ void display_page() {
       for (size_t i = 0; i < modes.size(); ++i)
         if (modes[i].first == g_cfg.res_w && modes[i].second == g_cfg.res_h) res = (int)i + 1;
   }
-  label("Разрешение");
-  std::string cur = res ? size_text(modes[res - 1].first, modes[res - 1].second) : "как у рабочего стола";
+  label(lang::pick("Разрешение", "Resolution"));
+  std::string cur =
+      res ? size_text(modes[res - 1].first, modes[res - 1].second) : lang::pick("как у рабочего стола", "desktop");
   ImGui::SetNextItemWidth(combo);
   if (ImGui::BeginCombo("##resolution", cur.c_str())) {
-    if (ImGui::Selectable("как у рабочего стола", res == 0)) {
+    if (ImGui::Selectable(lang::pick("как у рабочего стола", "desktop"), res == 0)) {
       res = 0;
       save("video", "resolution", "desktop");
       g_restart = true;
@@ -181,50 +191,57 @@ void display_page() {
   }
   if (now.first) {
     ImGui::SameLine(0.0f, ImGui::GetStyle().ItemSpacing.x * 2.5f);
-    ImGui::TextColored(kMuted, "сейчас %s", size_text(now.first, now.second).c_str());
+    ImGui::TextColored(kMuted, lang::pick("сейчас %s", "current %s"), size_text(now.first, now.second).c_str());
   }
   ImGui::SetCursorPosX(ImGui::GetCursorPosX() + g_column);
-  if (ImGui::Checkbox("Широкий экран: 16:9 без растяжения", &wide)) {
+  if (ImGui::Checkbox(lang::pick("Широкий экран: 16:9 без растяжения", "Widescreen 16:9 without stretching"), &wide)) {
     save("video", "widescreen", wide ? "1" : "0");
     g_restart = true;
   }
-  if (choice("Интерфейс в игре", &hud, {"по центру 4:3", "растянуть"})) {
+  if (choice(lang::pick("Интерфейс в игре", "In-game HUD"), &hud,
+             {lang::pick("по центру 4:3", "center 4:3"), lang::pick("растянуть", "stretch")})) {
     widescreen::set_hud_center(hud == 0);
     save("video", "hud", hud == 0 ? "center" : "stretch");
   }
-  if (choice("Меню, ролики, картинки", &pics, {"4:3 без искажений", "на весь экран"})) {
+  if (choice(lang::pick("Меню, ролики, картинки", "Menus and movies"), &pics,
+             {lang::pick("4:3 без искажений", "original 4:3"), lang::pick("на весь экран", "fill screen")})) {
     widescreen::set_pillarbox(pics == 0);
     save("video", "fullscreen_images", pics == 0 ? "pillarbox" : "stretch");
   }
-  if (pics == 0 && choice("Поля по бокам", &bars, {"размытые", "чёрные"})) {
+  if (pics == 0 && choice(lang::pick("Поля по бокам", "Side bars"), &bars,
+                          {lang::pick("размытые", "blurred"), lang::pick("чёрные", "black")})) {
     ambient::set_blur(bars == 0);
     save("video", "side_bars", bars == 0 ? "blur" : "black");
   }
 
-  ui::section("Кадры");
-  static const char* kVsync[] = {"как в игре", "выключена", "включена"};
+  ui::section(lang::pick("Кадры", "Frame rate"));
+  const char* kVsync[] = {lang::pick("как в игре", "game default"), lang::pick("выключена", "off"),
+                          lang::pick("включена", "on")};
   int vs = vsync + 1;
-  label("Вертикальная синхронизация");
+  label(lang::pick("Вертикальная синхронизация", "Vertical sync"));
   ImGui::SetNextItemWidth(combo);
   if (ImGui::Combo("##vsync", &vs, kVsync, 3)) {
     vsync = vs - 1;
     save("video", "vsync", vsync < 0 ? "game" : vsync ? "on" : "off");
     g_restart = true;
   }
-  label("Ограничение кадров");
+  label(lang::pick("Ограничение кадров", "FPS limit"));
   ImGui::SetNextItemWidth(combo);
-  ImGui::SliderInt("##fps", &fps, 0, 240, fps ? "%d в секунду" : "нет");
+  ImGui::SliderInt("##fps", &fps, 0, 240, fps ? lang::pick("%d в секунду", "%d fps") : lang::pick("нет", "none"));
   if (ImGui::IsItemDeactivatedAfterEdit()) {
     display::set_fps_limit(fps);
     save("video", "fps_limit", std::to_string(fps));
   }
-  if (ImGui::Checkbox("Игра не встаёт на паузу, когда окно не активно", &background)) {
+  if (ImGui::Checkbox(lang::pick("Игра не встаёт на паузу, когда окно не активно", "Keep playing in the background"),
+                      &background)) {
     display::set_background_run(background);
     save("video", "background", background ? "run" : "pause");
     g_restart = true;  // sound buffers pick it up at the next start
   }
-  note("Для «без рамок» и «в окне». Удобно хосту сетевой игры: можно переключиться в другое окно, а "
-       "второй игрок продолжит играть.");
+  note(
+      lang::pick("Для «без рамок» и «в окне». Удобно хосту сетевой игры: можно переключиться в другое окно, а "
+                 "второй игрок продолжит играть.",
+                 "In Borderless and Windowed modes, the host can switch to another app while player 2 keeps playing."));
   footer();
 }
 
@@ -238,27 +255,33 @@ void sound_page() {
     skip = g_cfg.intro_skip;
     follow = g_cfg.movie_follow;
   }
-  set_column({"Ещё тише"});
-  ui::section("Ролики");
-  note("Игра не применяет к роликам свои настройки звука: заставка при запуске звучит на полную, громче "
-       "музыки даже на максимуме.");
-  if (ImGui::Checkbox("Громкость роликов — как у музыки в настройках игры", &follow)) {
+  set_column({lang::pick("Ещё тише", "Quieter")});
+  ui::section(lang::pick("Ролики", "Movies"));
+  note(
+      lang::pick("Игра не применяет к роликам свои настройки звука: заставка при запуске звучит на полную, громче "
+                 "музыки даже на максимуме.",
+                 "The original game plays the intro at full volume, even when music is turned down."));
+  if (ImGui::Checkbox(lang::pick("Громкость роликов — как у музыки в настройках игры", "Match movie volume to music"),
+                      &follow)) {
     audio::set_movie_follow(follow);
     save("audio", "movie_follow", follow ? "1" : "0");
   }
-  label("Ещё тише");
+  label(lang::pick("Ещё тише", "Quieter"));
   ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
-  ImGui::SliderInt("##movie", &volume, 0, 100, volume >= 100 ? "не убавлять" : "%d%%");
+  ImGui::SliderInt("##movie", &volume, 0, 100, volume >= 100 ? lang::pick("не убавлять", "full volume") : "%d%%");
   if (ImGui::IsItemDeactivatedAfterEdit()) {
     audio::set_movie_volume(volume);
     save("audio", "movie_volume", std::to_string(volume));
   }
-  if (ImGui::Checkbox("Пропускать заставку при запуске: сразу в главное меню", &skip)) {
+  if (ImGui::Checkbox(lang::pick("Пропускать заставку при запуске: сразу в главное меню",
+                                 "Skip the intro and go straight to the main menu"),
+                      &skip)) {
     save("audio", "intro", skip ? "skip" : "play");
     g_restart = true;
   }
-  ui::section("Музыка, звуки, голоса");
-  note("Их громкость — в настройках самой игры: главное меню, ПАРАМЕТРЫ.");
+  ui::section(lang::pick("Музыка, звуки, голоса", "Music, effects and voices"));
+  note(lang::pick("Их громкость — в настройках самой игры: главное меню, ПАРАМЕТРЫ.",
+                  "Change these levels in the game’s Options menu."));
   footer();
 }
 
@@ -274,24 +297,35 @@ void game_page() {
     pick = g_cfg.p2_character == -2 ? 1 : 0;
     loaded = true;
   }
-  set_column({"Через", "Черепашка"});
+  set_column({lang::pick("Через", "Delay"), lang::pick("Черепашка", "Turtle")});
 
-  ui::section("Сохранение");
+  ui::section(lang::pick("Сохранение", "Saving"));
   bool on = autosave::enabled();
-  if (ImGui::Checkbox("Сохранять игру после каждого пройденного уровня", &on)) {
+  if (ImGui::Checkbox(lang::pick("Сохранять игру после каждого пройденного уровня", "Save after each completed level"),
+                      &on)) {
     autosave::set_enabled(on);
     save("mod", "autosave", on ? "1" : "0");
   }
-  note(AUTOSAVE_NOTE);
+  note(lang::pick(
+      "Сама игра сохраняется только в конце главы и спрашивает «ВЫ ХОТИТЕ СОХРАНИТЬСЯ?» с курсором на «НЕТ». С "
+      "галочкой мод записывает savegame.dat после каждого уровня (внизу появится «Игра сохранена»), а АВТОЗАПИСЬ игры "
+      "(ПАРАМЕТРЫ → ПРОЧИЕ ПАРАМЕТРЫ) включена: в конце главы игра сохраняется без вопроса. Прошлое сохранение "
+      "остаётся рядом как savegame.dat.bak.",
+      "The game normally asks to save at the end of each chapter, with NO selected. Enable this to save to "
+      "savegame.dat after each level. A confirmation appears on screen. The mod also enables Auto Save in Options → "
+      "Other Settings, so chapters save without a prompt. Your previous save is kept as savegame.dat.bak."));
 
-  ui::section("Второй игрок не подключён");
-  bool changed = ImGui::Checkbox("Мод выбирает черепашку за второго игрока и отвечает «ДА»", &autopick);
+  ui::section(lang::pick("Второй игрок не подключён", "When player 2 is offline"));
+  bool changed = ImGui::Checkbox(lang::pick("Мод выбирает черепашку за второго игрока и отвечает «ДА»",
+                                            "Automatically select a turtle for player 2 and confirm"),
+                                 &autopick);
   if (autopick) {
-    label("Через");
+    label(lang::pick("Через", "Delay"));
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 11.0f);
-    ImGui::SliderFloat("##delay", &delay_s, 0.5f, 10.0f, "%.1f с");
+    ImGui::SliderFloat("##delay", &delay_s, 0.5f, 10.0f, lang::pick("%.1f с", "%.1f s"));
     changed |= ImGui::IsItemDeactivatedAfterEdit();
-    changed |= choice("Черепашка", &pick, {"случайная", "первая свободная"});
+    changed |= choice(lang::pick("Черепашка", "Turtle"), &pick,
+                      {lang::pick("случайная", "random"), lang::pick("первая свободная", "first available")});
   }
   if (changed) {
     int ms = (int)(delay_s * 1000.0f + 0.5f);
@@ -300,8 +334,11 @@ void game_page() {
     save("mod", "p2_autopick_delay_ms", std::to_string(ms));
     save("mod", "p2_character", pick ? "first" : "auto");
   }
-  note("Story Mode на двоих без второго игрока по сети. Если второй игрок сидит рядом, он успевает выбрать "
-       "сам: мод ничего не делает, пока его курсор кто-то двигает.");
+  note(
+      lang::pick("Story Mode на двоих без второго игрока по сети. Если второй игрок сидит рядом, он успевает выбрать "
+                 "сам: мод ничего не делает, пока его курсор кто-то двигает.",
+                 "Use this for two-player Story Mode without a remote player. A local player can still choose a turtle "
+                 "by moving the cursor."));
   footer();
 }
 
@@ -309,38 +346,51 @@ void game_page() {
 
 struct Row {
   int slot;
-  const char* name;
+  lang::Label<char> name;
 };
-const Row kRows[] = {{12, "Вверх"},           {14, "Вниз"},          {15, "Влево"},
-                     {13, "Вправо"},          {6, "Атака / выбрать"}, {7, "Сильная атака / отмена"},
-                     {5, "Прыжок"},           {4, "Сюрикен"},        {3, "Смена сюрикена"},
-                     {0, "Рывок"},            {1, "Удар в воздухе"}, {2, "Спецприём"},
-                     {11, "Старт"},           {8, "Пауза"}};
+const Row kRows[] = {{12, {"Вверх", "Up"}},
+                     {14, {"Вниз", "Down"}},
+                     {15, {"Влево", "Left"}},
+                     {13, {"Вправо", "Right"}},
+                     {6, {"Атака / выбрать", "Attack / Select"}},
+                     {7, {"Сильная атака / отмена", "Strong attack / Back"}},
+                     {5, {"Прыжок", "Jump"}},
+                     {4, {"Сюрикен", "Shuriken"}},
+                     {3, {"Смена сюрикена", "Change shuriken"}},
+                     {0, {"Рывок", "Dash"}},
+                     {1, {"Удар в воздухе", "Air attack"}},
+                     {2, {"Спецприём", "Special attack"}},
+                     {11, {"Старт", "Start"}},
+                     {8, {"Пауза", "Pause"}}};
 
 const char* slot_name(int slot) {
   for (const Row& r : kRows)
-    if (r.slot == slot) return r.name;
+    if (r.slot == slot) return r.name.get();
   return "—";
 }
 
 // --- mouse buttons ([mouse])
-const char* kMouseButtons[5] = {"Левая кнопка", "Правая кнопка", "Средняя кнопка", "Боковая «назад»",
-                                "Боковая «вперёд»"};
 const char* kMouseKeys[5] = {"left", "right", "middle", "x1", "x2"};
 const int kMouseActions[] = {-1, 6, 7, 5, 4, 3, 0, 1, 2, 11, 8};  // "nothing" first
 int g_mouse_player = -1;
 int g_mouse_slot[5];
 
 void mouse_section() {
+  const char* kMouseButtons[5] = {
+      lang::pick("Левая кнопка", "Left button"), lang::pick("Правая кнопка", "Right button"),
+      lang::pick("Средняя кнопка", "Middle button"), lang::pick("Боковая «назад»", "Back button"),
+      lang::pick("Боковая «вперёд»", "Forward button")};
+
   if (g_mouse_player < 0) {
     g_mouse_player = g_cfg.mouse_on ? g_cfg.mouse_player[0] : 0;
     for (int i = 0; i < 5; ++i) g_mouse_slot[i] = g_cfg.mouse_slot[i];
   }
-  ui::section("Мышь");
-  set_column({"Кнопки мыши", kMouseButtons[3], kMouseButtons[4]});
+  ui::section(lang::pick("Мышь", "Mouse"));
+  set_column({lang::pick("Кнопки мыши", "Mouse buttons"), kMouseButtons[3], kMouseButtons[4]});
   const float combo = ImGui::GetFontSize() * 11.0f;
-  static const char* kWho[] = {"выключены", "у игрока 1", "у игрока 2"};
-  label("Кнопки мыши");
+  const char* kWho[] = {lang::pick("выключены", "off"), lang::pick("у игрока 1", "player 1"),
+                        lang::pick("у игрока 2", "player 2")};
+  label(lang::pick("Кнопки мыши", "Mouse buttons"));
   ImGui::SetNextItemWidth(combo);
   bool changed = false;
   if (ImGui::Combo("##mouse_player", &g_mouse_player, kWho, 3)) {
@@ -363,8 +413,11 @@ void mouse_section() {
       }
       ImGui::PopID();
     }
-    note("Кнопки мыши нажимают клавиши этого игрока, пока окно игры активно и указатель над ним. Щелчок, "
-         "которым вы переключились в игру, не считается.");
+    note(
+        lang::pick("Кнопки мыши нажимают клавиши этого игрока, пока окно игры активно и указатель над ним. Щелчок, "
+                   "которым вы переключились в игру, не считается.",
+                   "Mouse buttons act as keys while the game is active and the pointer is over it. Clicking to return "
+                   "to the game does not trigger an action."));
   }
   if (changed) {
     int players[5];
@@ -376,17 +429,26 @@ void mouse_section() {
 // "мышь: левая — атака, правая — сильная атака"
 std::string mouse_summary(int p) {
   if (g_mouse_player != p + 1) return "";
-  static const char* kShort[5] = {"левая", "правая", "средняя", "«назад»", "«вперёд»"};
-  static const struct {
+  const char* kShort[5] = {lang::pick("левая", "left"), lang::pick("правая", "right"), lang::pick("средняя", "middle"),
+                           lang::pick("«назад»", "back"), lang::pick("«вперёд»", "forward")};
+  const struct {
     int slot;
     const char* name;
-  } kActions[] = {{6, "атака"},          {7, "сильная атака"}, {5, "прыжок"},    {4, "сюрикен"},
-                  {3, "смена сюрикена"}, {0, "рывок"},         {1, "удар в воздухе"}, {2, "спецприём"},
-                  {11, "старт"},         {8, "пауза"}};
+  } kActions[] = {{6, lang::pick("атака", "attack")},
+                  {7, lang::pick("сильная атака", "strong attack")},
+                  {5, lang::pick("прыжок", "jump")},
+                  {4, lang::pick("сюрикен", "shuriken")},
+                  {3, lang::pick("смена сюрикена", "change shuriken")},
+                  {0, lang::pick("рывок", "dash")},
+                  {1, lang::pick("удар в воздухе", "air attack")},
+                  {2, lang::pick("спецприём", "special attack")},
+                  {11, lang::pick("старт", "start")},
+                  {8, lang::pick("пауза", "pause")}};
   std::string s;
   for (int i = 0; i < 5; ++i)
     for (const auto& a : kActions)
-      if (a.slot == g_mouse_slot[i]) s += (s.empty() ? ";  мышь: " : ", ") + std::string(kShort[i]) + " — " + a.name;
+      if (a.slot == g_mouse_slot[i])
+        s += (s.empty() ? lang::pick(";  мышь: ", "  ·  mouse ") : ", ") + std::string(kShort[i]) + " — " + a.name;
   return s;
 }
 
@@ -397,13 +459,14 @@ int g_capture_end = -100;  // and a key capture ended in this one
 // "ходьба ↑ ↓ ← →,  атака F,  прыжок Пробел,  старт Enter"
 std::string main_keys(const binds::Snapshot& s, int p) {
   auto k = [&](int slot) { return binds::key_name(s.key[p][slot]); };
-  return "ходьба " + k(12) + " " + k(14) + " " + k(15) + " " + k(13) + ",  атака " + k(6) + ",  прыжок " + k(5) +
-         ",  старт " + k(11);
+  return lang::pick("ходьба ", "move ") + k(12) + " " + k(14) + " " + k(15) + " " + k(13) +
+         lang::pick(",  атака ", ",  attack ") + k(6) + lang::pick(",  прыжок ", ",  jump ") + k(5) +
+         lang::pick(",  старт ", ",  start ") + k(11);
 }
 
 void player_line(int p, const std::string& text) {
   ImGui::PushFont(ui::bold_font(), 0.0f);
-  ImGui::TextColored(p ? kAmber : kGreen, "Игрок %d", p + 1);
+  ImGui::TextColored(p ? kAmber : kGreen, lang::pick("Игрок %d", "Player %d"), p + 1);
   ImGui::PopFont();
   ImGui::SameLine();
   ImGui::TextWrapped("%s", text.c_str());
@@ -412,7 +475,7 @@ void player_line(int p, const std::string& text) {
 bool preset_button(const char* text, binds::Preset p) {
   bool on = binds::matches(p);
   if (on) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
-  bool pressed = ImGui::Button(on ? (std::string(text) + "  (сейчас)").c_str() : text);
+  bool pressed = ImGui::Button(on ? (std::string(text) + lang::pick("  (сейчас)", "  (current)")).c_str() : text);
   if (on) ImGui::PopStyleColor();
   if (pressed) binds::apply_preset(p);
   return pressed;
@@ -452,59 +515,71 @@ void controls_page() {
     g_mouse_player = g_cfg.mouse_on ? g_cfg.mouse_player[0] : 0;
     for (int i = 0; i < 5; ++i) g_mouse_slot[i] = g_cfg.mouse_slot[i];
   }
-  ui::section("Кто чем управляет");
+  ui::section(lang::pick("Кто чем управляет", "Control assignments"));
   bool remote = g_cfg.is_host() && st.p2 && lock;
   for (int p = 0; p < 2; ++p) {
     std::string text;
     if (p == 1 && remote) {
-      text = "играет по сети: " + st.p2_name + ". Его клавиши и геймпад на этом ПК отключены.";
+      text = lang::pick("играет по сети: ", "online — ") + st.p2_name +
+             lang::pick(". Его клавиши и геймпад на этом ПК отключены.",
+                        ". Local keyboard and gamepad input for this player is disabled.");
     } else {
-      text = have ? "клавиатура: " + main_keys(s, p) : "клавиатура";
+      text = have ? lang::pick("клавиатура: ", "keyboard ") + main_keys(s, p) : lang::pick("клавиатура", "keyboard");
       int idx = s.pad_index[p];
-      if (idx >= 0 && idx < (int)s.pads.size()) text += ";  геймпад: " + s.pads[idx];
+      if (idx >= 0 && idx < (int)s.pads.size()) text += lang::pick(";  геймпад: ", "  ·  gamepad ") + s.pads[idx];
       text += mouse_summary(p);
-      if (p == 1 && st.p2) text += "  (и по сети: " + st.p2_name + ")";
+      if (p == 1 && st.p2) text += lang::pick("  (и по сети: ", "  (online as well — ") + st.p2_name + ")";
     }
     player_line(p, text);
   }
-  if (s.pads.empty()) note("Геймпадов нет. Игра видит только те, что подключены до её запуска.");
+  if (s.pads.empty())
+    note(lang::pick("Геймпадов нет. Игра видит только те, что подключены до её запуска.",
+                    "No gamepads found. Connect a controller before launching. If Windows sees it, check Steam Input "
+                    "for this game."));
   if (g_cfg.is_host() &&
-      ImGui::Checkbox("Пока второй игрок подключён по сети, клавиши и геймпад игрока 2 на этом ПК не работают",
-                      &lock)) {
+      ImGui::Checkbox(
+          lang::pick("Пока второй игрок подключён по сети, клавиши и геймпад игрока 2 на этом ПК не работают",
+                     "Disable local controls for player 2 while a remote player is connected"),
+          &lock)) {
     set_p2_lock(lock);
     save("mod", "p2_lock", lock ? "1" : "0");
   }
 
   if (!have) {
     ImGui::Spacing();
-    ImGui::TextColored(kAmber, "Таблица клавиш игры не найдена: в этой версии игры раскладку не показать.");
+    ImGui::TextColored(kAmber, lang::pick("Таблица клавиш игры не найдена: в этой версии игры раскладку не показать.",
+                                          "Key bindings are unavailable for this version of the game."));
     footer();
     return;
   }
 
   if (binds::ready()) {
-    ui::section("Готовые раскладки");
-    preset_button("Двое за одной клавиатурой", binds::Preset::TwoOnOneKeyboard);
+    ui::section(lang::pick("Готовые раскладки", "Presets"));
+    preset_button(lang::pick("Двое за одной клавиатурой", "Two players on one keyboard"),
+                  binds::Preset::TwoOnOneKeyboard);
     ImGui::SameLine();
-    preset_button("Как в оригинале", binds::Preset::Original);
-    note("«Двое за одной клавиатурой»: игрок 1 слева — WASD, атака J, сильная K, прыжок Пробел, старт Enter; "
-         "игрок 2 справа — стрелки и цифровой блок: атака Num 4, сильная Num 5, прыжок Num 0, старт Num Enter.");
+    preset_button(lang::pick("Как в оригинале", "Original"), binds::Preset::Original);
+    note(lang::pick(
+        "«Двое за одной клавиатурой»: игрок 1 слева — WASD, атака J, сильная K, прыжок Пробел, старт Enter; "
+        "игрок 2 справа — стрелки и цифровой блок: атака Num 4, сильная Num 5, прыжок Num 0, старт Num Enter.",
+        "P1 uses WASD, J for attack, K for strong attack, Space to jump and Enter to start. P2 uses the arrows, Num 4, "
+        "Num 5, Num 0 and Num Enter."));
   }
 
   mouse_section();
 
-  ui::section("Клавиши");
+  ui::section(lang::pick("Клавиши", "Key bindings"));
   if (ImGui::BeginTable("keys", 4, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_RowBg)) {
-    ImGui::TableSetupColumn("Действие");
-    ImGui::TableSetupColumn("Игрок 1");
-    ImGui::TableSetupColumn("Игрок 2");
-    ImGui::TableSetupColumn("Геймпад");
+    ImGui::TableSetupColumn(lang::pick("Действие", "Action"));
+    ImGui::TableSetupColumn(lang::pick("Игрок 1", "Player 1"));
+    ImGui::TableSetupColumn(lang::pick("Игрок 2", "Player 2"));
+    ImGui::TableSetupColumn(lang::pick("Геймпад", "Gamepad"));
     ImGui::TableHeadersRow();
     for (const Row& r : kRows) {
       ImGui::TableNextRow();
       ImGui::TableNextColumn();
       ImGui::AlignTextToFramePadding();
-      ImGui::TextUnformatted(r.name);
+      ImGui::TextUnformatted(r.name.get());
       for (int p = 0; p < 2; ++p) {
         ImGui::TableNextColumn();
         int code = s.key[p][r.slot];
@@ -514,7 +589,7 @@ void controls_page() {
             if ((q != p || i != r.slot) && code > 0 && s.key[q][i] == code && !(r.slot == 8 && i == 8))
               clash = true;
         bool waiting = g_capture_player == p && g_capture_slot == r.slot;
-        std::string text = waiting ? "нажмите клавишу…" : binds::key_name(code);
+        std::string text = waiting ? lang::pick("нажмите клавишу…", "press a key…") : binds::key_name(code);
         text += "##k" + std::to_string(p) + "_" + std::to_string(r.slot);
         if (clash) ImGui::PushStyleColor(ImGuiCol_Text, kAmber);
         if (waiting) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
@@ -531,23 +606,27 @@ void controls_page() {
       ImGui::TableNextColumn();
       ImGui::AlignTextToFramePadding();
       if (r.slot >= 12) {
-        ImGui::TextColored(kMuted, "стик / крестовина");
+        ImGui::TextColored(kMuted, lang::pick("стик / крестовина", "stick / D-pad"));
       } else {
         int a = s.pad[0][r.slot], b = s.pad[1][r.slot];
         if (a < 0 && b < 0)
           ImGui::TextColored(kMuted, "—");
         else if (a == b || b < 0)
-          ImGui::TextColored(kMuted, "кнопка %d", a + 1);
+          ImGui::TextColored(kMuted, lang::pick("кнопка %d", "button %d"), a + 1);
         else
-          ImGui::TextColored(kMuted, "кнопка %d / %d", a + 1, b + 1);
+          ImGui::TextColored(kMuted, lang::pick("кнопка %d / %d", "button %d / %d"), a + 1, b + 1);
       }
     }
     ImGui::EndTable();
   }
-  note("Нажмите на клавишу в таблице, затем новую клавишу (Esc — отмена). Жёлтым — клавиша, занятая дважды. "
-       "Раскладка сохраняется в настройки самой игры: её меню клавиш показывает то же.");
+  note(
+      lang::pick("Нажмите на клавишу в таблице, затем новую клавишу (Esc — отмена). Жёлтым — клавиша, занятая дважды. "
+                 "Раскладка сохраняется в настройки самой игры: её меню клавиш показывает то же.",
+                 "Select a key in the table and press its replacement. Esc cancels. Duplicate keys appear in yellow. "
+                 "Changes are saved in the game’s keyboard settings."));
   if (g_cfg.is_host())
-    note("Второй игрок по сети управляет со своего ПК: его кнопки настраиваются в окне tmntnet-client.");
+    note(lang::pick("Второй игрок по сети управляет со своего ПК: его кнопки настраиваются в окне tmntnet-client.",
+                    "Remote players configure their own controls in tmntnet-client."));
   footer();
 }
 
@@ -556,10 +635,10 @@ void controls_page() {
 void install(const Config& cfg) {
   g_cfg = cfg;
   g_ini = module_dir(nullptr) + L"tmntnet.ini";
-  ui::add_tab("Экран", &display_page);
-  ui::add_tab("Звук", &sound_page);
-  ui::add_tab("Управление", &controls_page);
-  ui::add_tab("Игра", &game_page);
+  ui::add_tab({"Экран###Display", "Display###Display"}, &display_page);
+  ui::add_tab({"Звук###Sound", "Sound###Sound"}, &sound_page);
+  ui::add_tab({"Управление###Controls", "Controls###Controls"}, &controls_page);
+  ui::add_tab({"Игра###Game", "Game###Game"}, &game_page);
 }
 
 }  // namespace settings_ui

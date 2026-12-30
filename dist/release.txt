@@ -3,11 +3,16 @@
 # tools/release_notes.py puts these lines into the release's page on GitHub.
 # Written anew for every release: a title, up to four short notes (a line or two each on
 # the sheet), and the first version that has this release's network protocol.
-version=0.17.0
+version=0.18.0
 protocol=13
 protocol_since=0.16.0
-title=Английские меню и режим «Только графика»
-note=В английской игре пункты мода теперь читаются. Язык меню можно выбрать в tmntnet.ini.
-note=Режим «Только графика» работает без Steam и сети. Он включается и при несовместимой версии игры.
-note=В этом режиме можно выбрать 4K для окна без рамки даже на мониторе с меньшим разрешением.
-note=В журнале видно, сколько геймпадов нашла игра. По сети можно играть с версией 0.16.0.
+title=Выбор языка
+note=Переключайте язык кнопками RU и EN вверху окна. Установщик запоминает тот же выбор.
+note=Включите меню F2 в настройках лаунчера перед запуском игры.
+note=Язык окна F2 меняется сразу. Пункты в меню самой игры обновятся при следующем запуске.
+note=По сети можно играть с версиями 0.16.0 и 0.17.0.
+title_en=Choose your language
+note_en=Switch between RU and EN at the top of the window. The installer remembers the same choice.
+note_en=Enable the F2 panel in launcher settings before starting the game.
+note_en=The F2 panel changes language instantly. Changes to the game menus take effect on restart.
+note_en=Play online with friends using 0.16.0 or 0.17.0.

@@ -6,7 +6,7 @@
 
 One file · everyone has their own copy of the game, their own screen and their own camera · Steam, LAN or IP · wide screen
 
-<a href="docs/en/LAUNCHER.md"><img src="docs/images/launcher-hero.png" alt="The tmntnet launcher: the mod's version in the game folder, a newer one on GitHub, an update button and a what's-new sheet" width="860"></a>
+<a href="docs/en/LAUNCHER.md"><img src="docs/images/en/launcher-hero.png" alt="The tmntnet launcher: the mod's version in the game folder, a newer one on GitHub, an update button and a what's-new sheet" width="860"></a>
 
 <a href="https://github.com/int3re/TMNT-2003-COOP/releases/latest/download/tmntnet-launcher.exe"><img src="https://img.shields.io/badge/Download%20the%20launcher-tmntnet--launcher.exe-8BE836?style=for-the-badge&amp;labelColor=0A1310" alt="Download the launcher: tmntnet-launcher.exe" height="46"></a>
 
@@ -40,7 +40,10 @@ keys can also be set before the game starts, in the [launcher](#the-launcher).
 > [!NOTE]
 > Look for **NETWORK** on the English main menu. The mod reads the menu language from
 > `TMNT.DAT`. To override it, set `language=en` or `language=ru` under `[ui]` in `tmntnet.ini`.
-> The launcher and the F2 panel remain in Russian. [English documentation](docs/en/README.md)
+> Click **EN** or **RU** in the launcher or switch in setup. Both apps remember the same choice.
+> Enable **F2** in [launcher settings](docs/en/LAUNCHER.md#settings) before starting the game.
+> Press **F2** to change the panel language immediately. Restart for the mod's game menus.
+> [English documentation](docs/en/README.md)
 
 The same kind of mod for other games: [TMNT 2: Battle Nexus](https://github.com/int3re/TMNT-2-BATTLE-NEXUS-COOP),
 [The Incredibles: Rise of the Underminer](https://github.com/int3re/INCREDIBLES-RISE-OF-THE-UNDERMINER-COOP),
@@ -76,8 +79,8 @@ The same kind of mod for other games: [TMNT 2: Battle Nexus](https://github.com/
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="docs/images/launcher-install.png" alt="The launcher: no mod yet, an install button" width="420"><br><b>1. Install</b><br><sub>The installer is already inside: one button, no download</sub></td>
-    <td align="center" width="50%"><img src="docs/images/launcher-ready.png" alt="The launcher: the latest version installed, a play button" width="420"><br><b>2. Play</b><br><sub>The launcher tells you when a new version is out</sub></td>
+    <td align="center" width="50%"><img src="docs/images/en/launcher-install.png" alt="The launcher: no mod yet, an install button" width="420"><br><b>1. Install</b><br><sub>The installer is already inside: one button, no download</sub></td>
+    <td align="center" width="50%"><img src="docs/images/en/launcher-ready.png" alt="The launcher: the latest version installed, a play button" width="420"><br><b>2. Play</b><br><sub>The launcher tells you when a new version is out</sub></td>
   </tr>
 </table>
 
@@ -128,19 +131,19 @@ mod with one button, and its settings hold the game's graphics, sound and keys.
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/images/launcher.png" alt="The launcher: a new version is out" width="285"><br><sub>A new version: what is new and whether friends can still play</sub></td>
-    <td align="center" width="33%"><img src="docs/images/launcher-download.png" alt="The launcher: downloading an update" width="285"><br><sub>An update: download, SHA-256 check, install</sub></td>
-    <td align="center" width="33%"><img src="docs/images/launcher-selfupdate.png" alt="The launcher takes its own new version at its start" width="285"><br><sub>The launcher takes its own new version at its start</sub></td>
+    <td align="center" width="33%"><img src="docs/images/en/launcher.png" alt="The launcher: a new version is out" width="285"><br><sub>A new version: what is new and whether friends can still play</sub></td>
+    <td align="center" width="33%"><img src="docs/images/en/launcher-download.png" alt="The launcher: downloading an update" width="285"><br><sub>An update: download, SHA-256 check, install</sub></td>
+    <td align="center" width="33%"><img src="docs/images/en/launcher-selfupdate.png" alt="The launcher takes its own new version at its start" width="285"><br><sub>The launcher takes its own new version at its start</sub></td>
   </tr>
   <tr>
-    <td align="center" width="33%"><img src="docs/images/launcher-graphics.png" alt="The launcher: the Graphics page" width="285"><br><sub>Graphics: the same rows as the game's graphics options</sub></td>
-    <td align="center" width="33%"><img src="docs/images/launcher-sound.png" alt="The launcher: the Sound page" width="285"><br><sub>Sound: volumes, movies, the intro</sub></td>
-    <td align="center" width="33%"><img src="docs/images/launcher-controls.png" alt="The launcher: the Controls page" width="285"><br><sub>Controls: keys and mouse buttons, layouts</sub></td>
+    <td align="center" width="33%"><img src="docs/images/en/launcher-graphics.png" alt="The launcher: the Graphics page" width="285"><br><sub>Graphics: the same rows as the game's graphics options</sub></td>
+    <td align="center" width="33%"><img src="docs/images/en/launcher-sound.png" alt="The launcher: the Sound page" width="285"><br><sub>Sound: volumes, movies, the intro</sub></td>
+    <td align="center" width="33%"><img src="docs/images/en/launcher-controls.png" alt="The launcher: the Controls page" width="285"><br><sub>Controls: keys and mouse buttons, layouts</sub></td>
   </tr>
   <tr>
-    <td align="center" width="33%"><img src="docs/images/launcher-settings.png" alt="The launcher: its own settings" width="285"><br><sub>Settings: updates, proxy, the log, removing the mod</sub></td>
-    <td align="center" width="33%"><img src="docs/images/launcher-first-install.png" alt="The launcher with no connection to GitHub" width="285"><br><sub>No connection to GitHub: the mod installs from the launcher itself</sub></td>
-    <td align="center" width="33%"><img src="docs/images/launcher-accents.png" alt="The launcher in blue, red, purple and orange" width="285"><br><sub>Four headband colours to pick from</sub></td>
+    <td align="center" width="33%"><img src="docs/images/en/launcher-settings.png" alt="The launcher: its own settings" width="285"><br><sub>Settings: updates, proxy, the log, removing the mod</sub></td>
+    <td align="center" width="33%"><img src="docs/images/en/launcher-first-install.png" alt="The launcher with no connection to GitHub" width="285"><br><sub>No connection to GitHub: the mod installs from the launcher itself</sub></td>
+    <td align="center" width="33%"><img src="docs/images/en/launcher-accents.png" alt="The launcher in blue, red, purple and orange" width="285"><br><sub>Four headband colours to pick from</sub></td>
   </tr>
 </table>
 
@@ -366,7 +369,7 @@ next to the version.
 
 | Mod versions | Protocol | Play together |
 |---|---|---|
-| 0.16.0 – 0.17.0 | 13 | yes |
+| 0.16.0 – 0.18.0 | 13 | yes |
 | 0.13.8 – 0.15.1 | 12 | yes |
 | 0.13.6 – 0.13.7 | 11 | yes |
 | 0.13.5 | 10 | only with 0.13.5 |
@@ -395,7 +398,7 @@ Not done:
   borderless mode, which looks the same.
 - A gamepad cannot pause (the game itself asks only the keyboard for the pause).
 - Gamepad buttons cannot be set in the launcher, only in the game's menu.
-- The launcher and the F2 panel are in Russian. The EU edition remains untested.
+- The EU edition remains untested.
 
 Not verified:
 

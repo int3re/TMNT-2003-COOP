@@ -14,9 +14,11 @@
 #include <string>
 #include <vector>
 
+#include "common/ui_language.h"
 #include "launcher/net.h"
 
 namespace update {
+std::wstring format_date(int year, int month, int day, bool english);
 
 struct Release {
   std::wstring tag;       // v0.13.9
@@ -30,8 +32,14 @@ struct Release {
   std::wstring launcher;        // the launcher's file in the release, or empty
   uint64_t launcher_size = 0;
   std::wstring launcher_sha256;
-  std::wstring title;
-  std::vector<std::wstring> notes;
+  std::wstring title, title_en, date_en;
+  std::vector<std::wstring> notes, notes_en;
+
+  const std::wstring& display_date() const { return lang::english() && !date_en.empty() ? date_en : date; }
+  const std::wstring& display_title() const { return lang::english() && !title_en.empty() ? title_en : title; }
+  const std::vector<std::wstring>& display_notes() const {
+    return lang::english() && !notes_en.empty() ? notes_en : notes;
+  }
 };
 
 // Versions as numbers with dots: <0, 0, >0.

@@ -8,7 +8,7 @@ changes the game's graphics, sound and keys, and starts the game. It appeared in
 the «Графика» (Graphics), «Звук» (Sound) and «Управление» (Controls) pages and updating itself
 at start came with 0.15.0.
 
-![Launcher: a new version is out](../images/launcher.png)
+![Launcher: a new version is out](../images/en/launcher.png)
 
 - [What it does](#what-it-does)
 - [First installation](#first-installation)
@@ -50,7 +50,7 @@ own copy of Teenage Mutant Ninja Turtles (2003).
 
 | First start | The mod is in place |
 |---|---|
-| ![Launcher: the mod is not installed, the «Установить мод» (Install the mod) button](../images/launcher-install.png) | ![Launcher: the latest version, the «Играть» (Play) button](../images/launcher-ready.png) |
+| ![Launcher: the mod is not installed, the «Установить мод» (Install the mod) button](../images/en/launcher-install.png) | ![Launcher: the latest version, the «Играть» (Play) button](../images/en/launcher-ready.png) |
 
 If the game is running, the launcher waits until you close it and then continues by itself. If
 the game is installed in `Program Files`, Windows asks for administrator permission.
@@ -71,7 +71,7 @@ installed one, the big button becomes **ОБНОВИТЬ ДО …** (Update to �
    is not run and is deleted;
 3. the new launcher takes the place of the old one, starts and installs the mod.
 
-![Downloading an update](../images/launcher-download.png)
+![Downloading an update](../images/en/launcher-download.png)
 
 The mod's settings, the keys and the saves are kept through an update. The **ИГРАТЬ НА …**
 (Play on …) button next to it starts the game on the current version without updating: an
@@ -89,7 +89,7 @@ Since version 0.15.0 the launcher does not wait for a button to update **itself*
 version is out, the launcher at once downloads the new `tmntnet-launcher.exe`, checks its
 SHA-256, replaces itself with it and restarts. This takes a few seconds.
 
-![The launcher downloads its new version at start](../images/launcher-selfupdate.png)
+![The launcher downloads its new version at start](../images/en/launcher-selfupdate.png)
 
 - **The mod in the game folder does not change at that.** The new launcher shows the
   **ОБНОВИТЬ ДО …** (Update to …) button — the installer of the new version is already inside
@@ -117,7 +117,7 @@ from the next start of the game.
 
 | ГРАФИКА | ЗВУК |
 |---|---|
-| ![The «Графика» (Graphics) tab: game window, resolution, wide screen, field of view, quality](../images/launcher-graphics.png) | ![The «Звук» (Sound) tab: volume of music, effects, voices and movies, stereo, intro](../images/launcher-sound.png) |
+| ![The «Графика» (Graphics) tab: game window, resolution, wide screen, field of view, quality](../images/en/launcher-graphics.png) | ![The «Звук» (Sound) tab: volume of music, effects, voices and movies, stereo, intro](../images/en/launcher-sound.png) |
 
 | Row | Values | Where it is stored |
 |---|---|---|
@@ -173,7 +173,7 @@ The **УПРАВЛЕНИЕ** (Controls) tab is the game's key table (**ПАРА�
 КЛАВИАТУРА** (Options → Control options → Keyboard)) for players 1 and 2: twelve actions and
 the key of each. Over the network everybody plays with player 1's keys.
 
-![The «Управление» (Controls) tab: player 1's keys, layout, twelve actions](../images/launcher-controls.png)
+![The «Управление» (Controls) tab: player 1's keys, layout, twelve actions](../images/en/launcher-controls.png)
 
 - **To change a key:** click its cell («нажмите…» (press…) appears in it) and press the new
   key. **Esc** or a click elsewhere cancels.
@@ -202,7 +202,7 @@ The launcher writes «GitHub: нет ответа» (GitHub: no answer) at the b
 prevent playing or installing the mod from the launcher itself: instead of «НА GITHUB» (On
 GitHub) it shows the version it carries itself — «В ЛАУНЧЕРЕ» (In the launcher).
 
-![The launcher without a connection to GitHub: the mod is installed from the launcher itself](../images/launcher-first-install.png)
+![The launcher without a connection to GitHub: the mod is installed from the launcher itself](../images/en/launcher-first-install.png)
 
 To get the check and the download working:
 
@@ -223,11 +223,23 @@ does not answer). The same proxy cures it.
 
 ## Settings
 
+Choose **RU** or **EN** at the top of the launcher. In setup, use **English**
+or **Русский**. Both apps save one preference in `%APPDATA%\tmntnet\launcher.ini`.
+They default to Russian when Windows uses a Russian interface and to English otherwise.
+
+To enable the in-game panel, install the mod, close the game and turn on **F2**
+under **Settings → Launcher → Appearance**. In the game, press **F2** and
+select **Auto**, **English** or **Русский** at the bottom of the panel.
+The panel updates immediately. Restart the game to change the mod's entries
+in the game menus. **Auto** detects the language from `TMNT.DAT`.
+This setting is separate from the launcher and does not translate the base game.
+F2 is unavailable in graphics-only mode.
+
 The **ЛАУНЧЕР** (Launcher) tab holds the settings of the launcher itself; the **ГРАФИКА**
 (Graphics) and **ЗВУК** (Sound) tabs are described [above](#game-graphics-and-sound),
 **УПРАВЛЕНИЕ** (Controls) — [there as well](#controls).
 
-![Launcher settings](../images/launcher-settings.png)
+![Launcher settings](../images/en/launcher-settings.png)
 
 | Setting | What it does |
 |---|---|
@@ -240,13 +252,13 @@ The **ЛАУНЧЕР** (Launcher) tab holds the settings of the launcher itself;
 | **Удалить мод** (Remove the mod) | two presses: removes the mod from the game folder with the same installer; the game stays as it was before the installation, the saves are not touched |
 | **Цвет повязки** (Headband colour) | the colour of the launcher's accents: blue, red, purple or orange |
 
-![The launcher in four colours](../images/launcher-accents.png)
+![The launcher in four colours](../images/en/launcher-accents.png)
 
 ## What it writes and where
 
 | Where | What |
 |---|---|
-| `%APPDATA%\tmntnet\launcher.ini` | its settings: game folder, proxy, colour |
+| `%APPDATA%\tmntnet\launcher.ini` | its settings: game folder, proxy, colour, language |
 | `%LOCALAPPDATA%\tmntnet\cache\` | the installer the mod was installed with (needed for removal), temporary download files, and copies of `tmntnet.ini` and `savesetting.dat` as they were before the first change from the game settings tabs (`*.before-launcher`) |
 | the game folder | what the installer puts there (see [Installation](INSTALL.md#what-appears-in-the-game-folder)), and the changes from the «Графика» (Graphics), «Звук» (Sound) and «Управление» (Controls) tabs: the `[video]` and `[audio]` lines in `tmntnet.ini` (the other lines and the comments stay as they were; your own keys, for the time a ready-made layout is on, go to `[mod] custom_keys_1`, `custom_keys_2`), the four volume numbers and the keys of players 1 and 2 in `savesetting.dat` |
 | next to itself | at an update — the new file instead of itself; the old one is renamed to `.old` for the time being and deleted at the next start |
@@ -266,7 +278,7 @@ Only from the **github.com** site, with two requests:
 
 GitHub's programming interface (`api.github.com`) is not used: in some networks it is blocked
 although the site itself opens. About itself the launcher tells the server only its name and
-version (`tmntnet-launcher/0.17.0`); it sends nothing about the computer, the player or the
+version (`tmntnet-launcher/0.18.0`); it sends nothing about the computer, the player or the
 folders.
 
 The description of a release made together with the launcher ends with the «Данные для
@@ -343,7 +355,7 @@ players gets a key and then its own one back, the files stay the same byte for b
 is not started during all this, and the settings and the cache of the real launcher are not
 touched.
 
-**Release.** Write the lines for the «Что нового» (What's new) sheet in `dist/release.txt`,
+**Release.** Supply `title` and `note` in Russian, `title_en` and the same number of `note_en` lines in English. Write the lines for the «Что нового» (What's new) sheet in `dist/release.txt`,
 build the project and make the release description:
 
 ```text

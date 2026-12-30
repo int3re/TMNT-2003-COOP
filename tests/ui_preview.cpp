@@ -27,7 +27,9 @@ void host_invite(uint64_t) {}
 // The game-side modules ui.cpp talks to, faked for the preview.
 #include "mod/game_text.h"
 namespace game_text {
-bool english() { return false; }
+bool preview_english = false;
+bool english() { return preview_english; }
+bool russian_labels() { return true; }
 }  // namespace game_text
 #include "mod/native_menu.h"
 namespace main_menu {
@@ -138,7 +140,9 @@ int wmain(int argc, wchar_t** argv) {
   ImGui_ImplDX9_Init(dev);
   Config cfg;
   cfg.role = "host";
-  cfg.menu_label = "СЕТЕВАЯ ИГРА";
+  game_text::preview_english = argc > 2 && std::wstring(argv[2]) == L"en";
+  cfg.language = game_text::english() ? "en" : "ru";
+  cfg.menu_label = game_text::tr("СЕТЕВАЯ ИГРА", "NETWORK");
   ui::install(cfg);  // the main menu signature is absent here: only stores the config
   ui::setup_style();
 

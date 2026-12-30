@@ -57,6 +57,8 @@
 #include "launcher/update.h"
 #include "launcher/view.h"
 
+#include "common/desktop_language.h"
+
 namespace {
 
 const wchar_t* kDefaultBase = L"https://github.com/int3re/TMNT-2003-COOP";
@@ -147,34 +149,13 @@ void lab(const std::wstring& line) {
 
 // --- settings ---------------------------------------------------------------------
 
-std::wstring default_ini() {
-  PWSTR roaming = nullptr;
-  std::wstring dir;
-  if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &roaming))) dir = roaming;
-  CoTaskMemFree(roaming);
-  dir = gamedir::join(dir, L"tmntnet");
-  CreateDirectoryW(dir.c_str(), nullptr);
-  return gamedir::join(dir, L"launcher.ini");
-}
-
 std::wstring ini_get(const wchar_t* key, const wchar_t* fallback) {
   wchar_t buf[2048];
   GetPrivateProfileStringW(L"launcher", key, fallback, buf, 2048, m.set.file.c_str());
   return buf;
 }
 
-void ini_set(const wchar_t* key, const std::wstring& value) {
-  if (!gamedir::exists(m.set.file)) {  // (UTF-16 with its mark: folders have any letters)
-    HANDLE f = CreateFileW(m.set.file.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (f != INVALID_HANDLE_VALUE) {
-      const wchar_t head[] = L"\xFEFF; tmntnet-launcher: its own settings\r\n";
-      DWORD n = 0;
-      WriteFile(f, head, (DWORD)(wcslen(head) * sizeof(wchar_t)), &n, nullptr);
-      CloseHandle(f);
-    }
-  }
-  WritePrivateProfileStringW(L"launcher", key, value.c_str(), m.set.file.c_str());
-}
+void ini_set(const wchar_t* key, const std::wstring& value) { desktop::write(m.set.file, key, value); }
 
 void load_settings() {
   m.set.game_dir = ini_get(L"game_dir", L"");
@@ -202,7 +183,7 @@ std::wstring megabytes(uint64_t bytes) {
   wchar_t b[32];
   swprintf(b, 32, L"%.1f", (double)bytes / 1e6);
   for (wchar_t* p = b; *p; ++p)
-    if (*p == L'.') *p = L',';
+    if (!lang::english() && *p == L'.') *p = L',';
   return b;
 }
 
@@ -213,12 +194,20 @@ std::wstring repo_text() {
 
 std::wstring describe(const net::Failure& why) {
   if (why.cancelled) return L"";
-  if (why.host == L"(disk)") return L"Файл не записался на диск (ошибка " + std::to_wstring(why.error) + L").";
-  if (why.status == 404) return L"В релизе нет такого файла (" + why.host + L").";
-  if (why.status) return L"Сервер " + why.host + L" ответил ошибкой " + std::to_wstring(why.status) + L".";
+  if (why.host == L"(disk)")
+    return lang::pick(L"Файл не записался на диск (ошибка ", L"Could not write the file to disk (error ") +
+           std::to_wstring(why.error) + L").";
+  if (why.status == 404)
+    return lang::pick(L"В релизе нет такого файла (", L"File missing from this release (") + why.host + L").";
+  if (why.status)
+    return lang::pick(L"Сервер ", L"Server ") + why.host + lang::pick(L" ответил ошибкой ", L" returned error ") +
+           std::to_wstring(why.status) + L".";
   if (why.host.find(L"github.com") == std::wstring::npos)  // (the files come from another server than the site)
-    return L"Сервер загрузок GitHub не отвечает: включите прокси в настройках.";
-  return L"Сервер " + why.host + L" не отвечает: проверьте связь или включите прокси в настройках.";
+    return lang::pick(L"Сервер загрузок GitHub не отвечает: включите прокси в настройках.",
+                      L"The GitHub download server is unavailable. Try a proxy in Settings.");
+  return lang::pick(L"Сервер ", L"Server ") + why.host +
+         lang::pick(L" не отвечает: проверьте связь или включите прокси в настройках.",
+                    L" is unavailable. Check your connection or try a proxy in Settings.");
 }
 
 bool game_ok() { return m.fake_game >= 0 ? m.fake_game == 1 : gamedir::has_game(m.set.game_dir); }
@@ -290,14 +279,19 @@ bool newer_self() {
 // --- the picture --------------------------------------------------------------------
 
 void offline_sheet(view::View& v, const std::wstring& host) {
-  v.paper_tab = L"НЕТ СВЯЗИ";
+  v.paper_tab = lang::pick(L"НЕТ СВЯЗИ", L"OFFLINE");
   // (a long server name takes the whole line by itself)
-  v.paper_meta = host.empty() ? L"github.com не отвечает" : host.size() > 20 ? host : host + L" не отвечает";
-  v.paper_title = L"Что можно сделать";
-  v.paper_items = {L"Повторить позже: лаунчер проверяет обновления при каждом запуске.",
-                   L"Включить прокси в настройках — системный или свой.",
-                   L"Скачать новый tmntnet-launcher.exe в браузере: установщик своей версии у него внутри."};
-  v.paper_link = L"Страница релиза в браузере";
+  v.paper_meta = host.empty()       ? lang::pick(L"github.com не отвечает", L"github.com is unavailable")
+                 : host.size() > 20 ? host
+                                    : host + lang::pick(L" не отвечает", L" is unavailable");
+  v.paper_title = lang::pick(L"Что можно сделать", L"What you can do");
+  v.paper_items = {lang::pick(L"Повторить позже: лаунчер проверяет обновления при каждом запуске.",
+                              L"Try again later. The launcher checks for updates on startup."),
+                   lang::pick(L"Включить прокси в настройках — системный или свой.",
+                              L"Choose the system proxy or set up your own in Settings."),
+                   lang::pick(L"Скачать новый tmntnet-launcher.exe в браузере: установщик своей версии у него внутри.",
+                              L"Download tmntnet-launcher.exe in your browser. The installer is included.")};
+  v.paper_link = lang::pick(L"Страница релиза в браузере", L"Open release page in browser");
   g_paper_url = m.set.base + L"/releases/latest";
 }
 
@@ -333,39 +327,63 @@ void fill_page(view::View& v, bool game) {
     to.rows.push_back(row);
   };
   if (!sound) {
-    v.groups[0].name = L"ЭКРАН";
+    v.groups[0].name = lang::pick(L"ЭКРАН", L"DISPLAY");
     for (gset::Row r : {gset::kDisplay, gset::kResolution, gset::kWide, gset::kSides, gset::kBackground}) add(v.groups[0], r);
-    v.groups[1].name = L"КАРТИНКА";
+    v.groups[1].name = lang::pick(L"КАРТИНКА", L"PICTURE");
     for (gset::Row r : {gset::kFov, gset::kHud, gset::kQuality, gset::kFpsLimit, gset::kVsync}) add(v.groups[1], r);
   } else {
-    v.groups[0].name = L"ГРОМКОСТЬ";
+    v.groups[0].name = lang::pick(L"ГРОМКОСТЬ", L"VOLUME");
     for (gset::Row r : {gset::kMusic, gset::kEffects, gset::kVoices, gset::kMovies}) add(v.groups[0], r);
-    v.groups[1].name = L"ЗВУЧАНИЕ";
+    v.groups[1].name = lang::pick(L"ЗВУЧАНИЕ", L"AUDIO");
     for (gset::Row r : {gset::kStereo, gset::kIntro}) add(v.groups[1], r);
-    v.groups[1].note = L"В оригинале заставка гремит громче всей игры. С модом ролики звучат как музыка, пока им не задана "
-                       L"своя громкость.";
+    v.groups[1].note = lang::pick(
+        L"В оригинале заставка гремит громче всей игры. С модом ролики звучат как музыка, пока им не задана "
+        L"своя громкость.",
+        L"The original intro is louder than the rest of the game. Movies follow the music volume until you set a "
+        L"separate level.");
   }
   for (const view::Group& g : v.groups)
     for (const view::Row& row : g.rows) v.can_reset = v.can_reset || row.usable;
   v.page_warn = true;
-  if (!game) v.page_note = L"Игра не найдена: укажите её папку на вкладке ЛАУНЧЕР.";
-  else if (m.game_busy) v.page_note = L"Игра запущена: закройте её, чтобы менять настройки отсюда.";
+  if (!game)
+    v.page_note = lang::pick(L"Игра не найдена: укажите её папку на вкладке ЛАУНЧЕР.",
+                             L"Choose the game folder on the LAUNCHER tab first.");
+  else if (m.game_busy)
+    v.page_note = lang::pick(L"Игра запущена: закройте её, чтобы менять настройки отсюда.",
+                             L"Close the game to change these settings.");
   else if (!gset::error().empty()) v.page_note = gset::error();
-  else if (!sound && !gset::has_mod()) v.page_note = L"Мод не установлен: настройки графики появятся после его установки.";
+  else if (!sound && !gset::has_mod())
+    v.page_note = lang::pick(L"Мод не установлен: настройки графики появятся после его установки.",
+                             L"Install the mod to access graphics settings.");
   else if (sound && !gset::has_levels())
-    v.page_note = L"Игра ещё не сохраняла свои настройки: громкость можно будет менять после её первого запуска.";
-  else if (sound && !gset::has_mod()) v.page_note = L"Мод не установлен: «Ролики» и «Заставка» появятся после его установки.";
+    v.page_note =
+        lang::pick(L"Игра ещё не сохраняла свои настройки: громкость можно будет менять после её первого запуска.",
+                   L"Launch the game once to create its settings file and unlock volume controls.");
+  else if (sound && !gset::has_mod())
+    v.page_note = lang::pick(L"Мод не установлен: «Ролики» и «Заставка» появятся после его установки.",
+                             L"Install the mod to access Movies and Intro.");
   else {
     v.page_warn = false;
-    v.page_note = sound ? L"Громкость — та же, что в игре: ПАРАМЕТРЫ → ОПЦИИ ЗВУКА. Действует со следующего запуска игры."
-                        : L"Настройки мода из tmntnet.ini — те же строки, что в игре: ПАРАМЕТРЫ → ПАРАМЕТРЫ ГРАФИКИ. "
-                          L"Действуют со следующего запуска игры.";
+    v.page_note =
+        sound ? lang::pick(
+                    L"Громкость — та же, что в игре: ПАРАМЕТРЫ → ОПЦИИ ЗВУКА. Действует со следующего запуска игры.",
+                    L"These levels match Options → Sound Settings in the game. Changes take effect next time you "
+                    L"launch the game.")
+              : lang::pick(
+                    L"Настройки мода из tmntnet.ini — те же строки, что в игре: ПАРАМЕТРЫ → ПАРАМЕТРЫ ГРАФИКИ. "
+                    L"Действуют со следующего запуска игры.",
+                    L"These options in tmntnet.ini match Options → Display Settings in the game. Changes take effect "
+                    L"on the next launch.");
     // Rows that do nothing with the other rows as they are: why they are pale.
     if (!sound && !gset::applies(gset::kResolution))
-      v.page_note = L"Широкий формат выключен: картинка 4:3, как в оригинале. Разрешение тогда выбирается в меню игры, "
-                    L"а «По бокам от 4:3» не нужно.";
+      v.page_note = lang::pick(
+          L"Широкий формат выключен: картинка 4:3, как в оригинале. Разрешение тогда выбирается в меню игры, "
+          L"а «По бокам от 4:3» не нужно.",
+          L"Widescreen is off. Choose the 4:3 resolution in the game. Side bars are disabled.");
     else if (!sound && !gset::applies(gset::kBackground))
-      v.page_note = L"В полном экране игра не может идти в фоне: эта строка действует в режимах «Без рамки» и «В окне».";
+      v.page_note = lang::pick(
+          L"В полном экране игра не может идти в фоне: эта строка действует в режимах «Без рамки» и «В окне».",
+          L"Run in background is available in Borderless and Windowed modes.");
   }
 }
 
@@ -379,25 +397,39 @@ void fill_controls(view::View& v, bool game) {
     v.keys[a].key = gset::has_keys() ? gset::key_text(m.keys_player, a) : std::wstring(L"—");
     v.keys[a].waiting = usable && m.capture == a;
   }
-  static const wchar_t* kLayouts[3] = {L"Как в игре", L"Два игрока", L"Своя"};
+  const wchar_t* kLayouts[3] = {lang::pick(L"Как в игре", L"Default"), lang::pick(L"Два игрока", L"Two players"),
+                                lang::pick(L"Своя", L"Custom")};
   v.layout = gset::has_keys() ? kLayouts[gset::layout()] : L"—";
   v.can_reset = usable && gset::layout() != 0;
   v.page_warn = true;
-  if (!game) v.page_note = L"Игра не найдена: укажите её папку на вкладке ЛАУНЧЕР.";
-  else if (m.game_busy) v.page_note = L"Игра запущена: закройте её, чтобы менять настройки отсюда.";
+  if (!game)
+    v.page_note = lang::pick(L"Игра не найдена: укажите её папку на вкладке ЛАУНЧЕР.",
+                             L"Choose the game folder on the LAUNCHER tab first.");
+  else if (m.game_busy)
+    v.page_note = lang::pick(L"Игра запущена: закройте её, чтобы менять настройки отсюда.",
+                             L"Close the game to change these settings.");
   else if (!gset::error().empty()) v.page_note = gset::error();
   else if (!gset::has_keys())
-    v.page_note = L"Игра ещё не сохраняла свои настройки: клавиши можно будет менять после её первого запуска.";
+    v.page_note =
+        lang::pick(L"Игра ещё не сохраняла свои настройки: клавиши можно будет менять после её первого запуска.",
+                   L"Launch the game once to create its settings file and unlock key bindings.");
   else if (m.capture >= 0) {
     v.page_warn = false;
     v.page_bright = true;
-    v.page_note = !m.capture_note.empty() ? m.capture_note
-                  : gset::has_mod() ? L"Нажмите клавишу — или щёлкните по этой же ячейке кнопкой мыши, чтобы поставить её. Esc — отмена."
-                                    : L"Нажмите клавишу. Esc — отмена.";
+    v.page_note =
+        !m.capture_note.empty() ? m.capture_note
+        : gset::has_mod()
+            ? lang::pick(
+                  L"Нажмите клавишу — или щёлкните по этой же ячейке кнопкой мыши, чтобы поставить её. Esc — отмена.",
+                  L"Press a key or click this cell with the mouse button you want to bind. Esc cancels.")
+            : lang::pick(L"Нажмите клавишу. Esc — отмена.", L"Press a key. Esc cancels.");
   } else {
     v.page_warn = false;
-    v.page_note = L"Клавиши игроков 1 и 2 — те же, что в игре: ПАРАМЕТРЫ УПРАВЛЕНИЯ → КЛАВИАТУРА. По сети каждый играет "
-                  L"клавишами игрока 1. Кнопки геймпада настраиваются в игре.";
+    v.page_note = lang::pick(
+        L"Клавиши игроков 1 и 2 — те же, что в игре: ПАРАМЕТРЫ УПРАВЛЕНИЯ → КЛАВИАТУРА. По сети каждый играет "
+        L"клавишами игрока 1. Кнопки геймпада настраиваются в игре.",
+        L"These keys match Controller Settings → Keyboard in the game. Online players each use Player 1 keys. Set "
+        L"gamepad buttons in the game.");
   }
 }
 
@@ -412,47 +444,62 @@ view::View make_view() {
   v.down = g_down;
   v.focus = g_focus;
   const bool game = game_ok(), have = !m.installed.empty(), known = m.check == Check::Known;
-  v.game_path = game ? m.set.game_dir : m.set.game_dir.empty() ? L"(папка не выбрана)" : m.set.game_dir;
+  v.game_path = game                     ? m.set.game_dir
+                : m.set.game_dir.empty() ? lang::pick(L"(папка не выбрана)", L"(no folder selected)")
+                                         : m.set.game_dir;
   g_primary = g_secondary = Action::None;
   g_paper_url = m.set.base + L"/releases";
 
   // The bottom line.
   const bool self_only = m.job_kind == Kind::SelfOnly;
   if (m.job != Job::None)
-    v.net = m.job == Job::Download ? L"GitHub: идёт загрузка" : self_only ? L"Обновление лаунчера" : m.job_uninstall ? L"Удаление" : L"Установка";
-  else if (m.check == Check::Asking) v.net = L"GitHub: проверяю";
-  else if (known) v.net = L"GitHub: проверено в " + m.checked_at;
-  else if (m.check == Check::Failed) v.net = L"GitHub: нет ответа", v.net_color = 0xEF5A5A;
-  else v.net = L"GitHub: не проверялось", v.net_color = 0x4A6B59;
+    v.net = m.job == Job::Download ? lang::pick(L"GitHub: идёт загрузка", L"GitHub · downloading")
+            : self_only            ? lang::pick(L"Обновление лаунчера", L"Updating launcher")
+            : m.job_uninstall      ? lang::pick(L"Удаление", L"Uninstalling")
+                                   : lang::pick(L"Установка", L"Installing");
+  else if (m.check == Check::Asking)
+    v.net = lang::pick(L"GitHub: проверяю", L"GitHub · checking");
+  else if (known)
+    v.net = lang::pick(L"GitHub: проверено в ", L"GitHub · checked at ") + m.checked_at;
+  else if (m.check == Check::Failed)
+    v.net = lang::pick(L"GitHub: нет ответа", L"GitHub · offline"), v.net_color = 0xEF5A5A;
+  else
+    v.net = lang::pick(L"GitHub: не проверялось", L"GitHub · unchecked"), v.net_color = 0x4A6B59;
 
   // Settings.
   v.check_at_start = m.set.check_at_start;
   v.auto_install = m.set.auto_install;
   v.auto_self = m.set.auto_self;
   v.tab = m.tab;
+  v.f2 = gset::f2_enabled();
+  v.can_set_f2 = game && !m.game_busy && gset::f2_available();
   if (m.settings_open && m.tab == 3) fill_controls(v, game);
   else if (m.settings_open && m.tab != 0) fill_page(v, game);
   v.proxy = (int)m.set.proxy.mode;
   v.proxy_address = m.set.proxy.address;
   v.draw_address = !(g_edit && IsWindowVisible(g_edit));
   v.can_uninstall = game && have && m.job == Job::None;
-  v.uninstall_label = !have ? L"Мод не установлен" : m.uninstall_armed ? L"Точно удалить?" : L"Удалить мод";
+  v.uninstall_label = !have               ? lang::pick(L"Мод не установлен", L"Mod not installed")
+                      : m.uninstall_armed ? lang::pick(L"Точно удалить?", L"Confirm removal")
+                                          : lang::pick(L"Удалить мод", L"Uninstall mod");
 
   // The sheet: what is new, by default.
-  v.paper_tab = L"ЧТО НОВОГО";
-  v.paper_link = L"Все изменения на GitHub";
+  v.paper_tab = lang::pick(L"ЧТО НОВОГО", L"WHAT’S NEW");
+  v.paper_link = lang::pick(L"Все изменения на GitHub", L"All changes on GitHub");
   if (known) {
-    v.paper_meta = m.latest.version + (m.latest.date.empty() ? L"" : L" · " + m.latest.date);
-    v.paper_title = m.latest.title.empty() ? L"tmntnet " + m.latest.version : m.latest.title;
-    v.paper_items = m.latest.notes;
-    if (m.latest.title.empty() && m.latest.notes.empty()) v.paper_items = {L"Описание изменений — на странице релиза."};
+    v.paper_meta = m.latest.version + (m.latest.display_date().empty() ? L"" : L" · " + m.latest.display_date());
+    v.paper_title = m.latest.display_title().empty() ? L"tmntnet " + m.latest.version : m.latest.display_title();
+    v.paper_items = m.latest.display_notes();
+    if (m.latest.display_title().empty() && m.latest.display_notes().empty())
+      v.paper_items = {lang::pick(L"Описание изменений — на странице релиза.", L"See the release page for details.")};
   } else if (m.check == Check::Asking) {
     v.paper_meta = L"github.com";
-    v.paper_title = L"Спрашиваю GitHub о последней версии";
+    v.paper_title = lang::pick(L"Спрашиваю GitHub о последней версии", L"Checking GitHub for updates");
   } else if (m.check == Check::NotAsked) {
     v.paper_meta = L"github.com";
-    v.paper_title = L"Проверка обновлений выключена";
-    v.paper_items = {L"Кнопка «Проверить обновления» спросит GitHub о последней версии."};
+    v.paper_title = lang::pick(L"Проверка обновлений выключена", L"Update checks are off");
+    v.paper_items = {lang::pick(L"Кнопка «Проверить обновления» спросит GitHub о последней версии.",
+                                L"Select Check for updates to get the latest version from GitHub.")};
   }
   if (m.check == Check::Failed) offline_sheet(v, m.check_failure.host);
   if (!m.error_host.empty()) offline_sheet(v, m.error_host);
@@ -461,8 +508,10 @@ view::View make_view() {
   if (m.job != Job::None) {
     v.job = true;
     const int stage = m.job == Job::Download ? 0 : m.job == Job::Verify ? 1 : 2;
-    const wchar_t* names[3] = {L"Загрузка", L"Проверка SHA-256",
-                               m.job_uninstall ? L"Удаление" : self_only ? L"Перезапуск" : L"Установка"};
+    const wchar_t* names[3] = {lang::pick(L"Загрузка", L"Download"), lang::pick(L"Проверка SHA-256", L"Verify SHA-256"),
+                               m.job_uninstall ? lang::pick(L"Удаление", L"Uninstalling")
+                               : self_only     ? lang::pick(L"Перезапуск", L"Restart")
+                                               : lang::pick(L"Установка", L"Installing")};
     for (int i = 0; i < 3; ++i) {
       v.steps[i].label = names[i];
       v.steps[i].state = i < stage ? 2 : i == stage ? 1 : 0;
@@ -470,112 +519,157 @@ view::View make_view() {
     const uint64_t got = g_got, total = g_total;
     v.percent = m.job == Job::Download ? (total ? (int)(got * 100 / total) : 0) : 100;
     if (v.percent > 100) v.percent = 100;
-    if (m.job == Job::Download) v.stage = total ? megabytes(got) + L" из " + megabytes(total) + L" МБ" : megabytes(got) + L" МБ";
-    else if (m.job == Job::Verify) v.stage = L"сверяю SHA-256";
-    else if (m.job == Job::WaitGame) v.stage = L"закройте игру — продолжу сам";
-    else v.stage = m.job_self ? L"обновляю лаунчер" : m.job_uninstall ? L"убираю мод из папки игры" : L"ставлю файлы в папку игры";
+    if (m.job == Job::Download)
+      v.stage = total ? megabytes(got) + lang::pick(L" из ", L" of ") + megabytes(total) + lang::pick(L" МБ", L" MB")
+                      : megabytes(got) + lang::pick(L" МБ", L" MB");
+    else if (m.job == Job::Verify)
+      v.stage = lang::pick(L"сверяю SHA-256", L"verifying SHA-256");
+    else if (m.job == Job::WaitGame)
+      v.stage = lang::pick(L"закройте игру — продолжу сам", L"close the game to continue");
+    else
+      v.stage = m.job_self        ? lang::pick(L"обновляю лаунчер", L"updating launcher")
+                : m.job_uninstall ? lang::pick(L"убираю мод из папки игры", L"removing the mod")
+                                  : lang::pick(L"ставлю файлы в папку игры", L"installing files");
     v.source = repo_text() + (known ? L" · " + m.latest.tag : L"");
     v.flow = m.flow;
     v.can_cancel = m.job == Job::Download || m.job == Job::WaitGame;
     if (self_only)
-      v.job_note = L"На GitHub вышла версия " + (known ? m.latest.version : std::wstring(L"новее")) +
-                   L": лаунчер обновляет себя и перезапустится сам. Мод в папке игры при этом не меняется.";
-    else if (m.job_uninstall) v.job_note = L"Игра остаётся такой, какой была до мода. Сохранения не трогаются.";
-    else v.job_note = L"Перед установкой лаунчер попросит закрыть игру. Настройки, клавиши и сохранения остаются.";
+      v.job_note =
+          lang::pick(L"На GitHub вышла версия ", L"GitHub has version ") +
+          (known ? m.latest.version : std::wstring(lang::pick(L"новее", L"a newer version"))) +
+          lang::pick(L": лаунчер обновляет себя и перезапустится сам. Мод в папке игры при этом не меняется.",
+                     L". The launcher will update and restart automatically. Your installed mod will stay as it is.");
+    else if (m.job_uninstall)
+      v.job_note = lang::pick(L"Игра остаётся такой, какой была до мода. Сохранения не трогаются.",
+                              L"Restores the original game and keeps your saves.");
+    else
+      v.job_note =
+          lang::pick(L"Перед установкой лаунчер попросит закрыть игру. Настройки, клавиши и сохранения остаются.",
+                     L"Close the game when prompted. Your settings, key bindings and saves will be kept.");
     return v;
   }
 
   // No game here.
   if (!game) {
     v.no_game = true;
-    v.primary = L"ВЫБРАТЬ ПАПКУ ИГРЫ";
+    v.primary = lang::pick(L"ВЫБРАТЬ ПАПКУ ИГРЫ", L"SELECT GAME FOLDER");
     v.icon = Icon::Folder;
     g_primary = Action::PickFolder;
-    v.hint = L"Нужна своя копия игры: файлы игры в мод не входят.";
-    v.paper_tab = L"ТРИ ШАГА";
-    v.paper_meta = L"первый запуск";
-    v.paper_title = L"Как это работает";
-    v.paper_items = {L"Укажите папку игры.", L"Лаунчер поставит мод: установщик у него внутри.",
-                     L"Запустите игру: в главном меню появится СЕТЕВАЯ ИГРА."};
-    v.paper_link = L"Инструкция на GitHub";
-    g_paper_url = m.set.base;
+    v.hint = lang::pick(L"Нужна своя копия игры: файлы игры в мод не входят.",
+                        L"You need your own copy of the game. The mod contains no game files.");
+    v.paper_tab = lang::pick(L"ТРИ ШАГА", L"THREE STEPS");
+    v.paper_meta = lang::pick(L"первый запуск", L"first launch");
+    v.paper_title = lang::pick(L"Как это работает", L"Getting started");
+    v.paper_items = {lang::pick(L"Укажите папку игры.", L"Select your game folder."),
+                     lang::pick(L"Лаунчер поставит мод: установщик у него внутри.",
+                                L"Install the mod using the built-in installer."),
+                     lang::pick(L"Запустите игру: в главном меню появится СЕТЕВАЯ ИГРА.",
+                                L"Launch the game and choose NETWORK in the main menu.")};
+    v.paper_link = lang::pick(L"Инструкция на GitHub", L"Guide on GitHub");
+    g_paper_url = m.set.base + lang::pick(L"", L"/blob/main/README.en.md");
     return v;
   }
 
   // The two versions and what to do about them.
   const Offer o = offer();
   v.tickets = true;
-  v.installed = have ? m.installed : L"нет";
+  v.installed = have ? m.installed : lang::pick(L"нет", L"none");
   // The release the second ticket is about: GitHub's latest, or the one this file carries.
   const bool own_load = o.on && o.source == Source::Bundle && !(known && update::compare(m.latest.version, o.version) == 0);
   const update::Release& about = own_load ? carried() : m.latest;
   const bool told = own_load || known;
   const bool says_protocol = told && about.protocol > 0 && !about.protocol_since.empty();
   const bool same_protocol = says_protocol && have && update::compare(m.installed, about.protocol_since) >= 0;
-  v.installed_note = !have ? L"мод не установлен" : same_protocol ? L"протокол " + std::to_wstring(about.protocol) : L"в папке игры";
+  v.installed_note = !have           ? lang::pick(L"мод не установлен", L"mod not installed")
+                     : same_protocol ? lang::pick(L"протокол ", L"protocol ") + std::to_wstring(about.protocol)
+                                     : lang::pick(L"в папке игры", L"in game folder");
   // (the first picture of a launcher that has just replaced the one before it says so)
-  const std::wstring fresh = m.just_updated ? L"Лаунчер обновился до " + own_version() + L". " : L"";
-  const std::wstring play_hint = fresh + L"Игра по сети — пункт СЕТЕВАЯ ИГРА в главном меню игры. Графика, звук и клавиши — в "
-                                         L"настройках лаунчера, значок вверху справа.";
+  const std::wstring fresh =
+      m.just_updated ? lang::pick(L"Лаунчер обновился до ", L"Launcher updated to ") + own_version() + L". " : L"";
+  const std::wstring play_hint =
+      fresh + lang::pick(
+                  L"Игра по сети — пункт СЕТЕВАЯ ИГРА в главном меню игры. Графика, звук и клавиши — в "
+                  L"настройках лаунчера, значок вверху справа.",
+                  L"Choose NETWORK in the game’s main menu. Use the settings icon above to change graphics, sound and "
+                  L"controls.");
   // What GitHub is known to have.
-  v.latest_label = L"НА GITHUB";
+  v.latest_label = lang::pick(L"НА GITHUB", L"ON GITHUB");
   if (known) {
     v.latest = m.latest.version;
-    v.latest_note = m.latest.protocol ? L"протокол " + std::to_wstring(m.latest.protocol) : m.latest.date;
+    v.latest_note = m.latest.protocol ? lang::pick(L"протокол ", L"protocol ") + std::to_wstring(m.latest.protocol)
+                                      : m.latest.display_date();
   } else if (m.check == Check::Asking) {
     v.latest = L"…";
-    v.latest_note = L"проверяю";
+    v.latest_note = lang::pick(L"проверяю", L"checking");
   } else {
     v.latest = L"—";
-    v.latest_note = m.check == Check::Failed ? L"нет ответа" : L"не проверялось";
+    v.latest_note =
+        m.check == Check::Failed ? lang::pick(L"нет ответа", L"offline") : lang::pick(L"не проверялось", L"unchecked");
   }
 
   if (o.on) {  // something newer can be put in
     v.latest_bright = v.is_new = true;
     v.icon = Icon::Download;
     g_primary = Action::Update;
-    v.primary = (have ? L"ОБНОВИТЬ ДО " : L"УСТАНОВИТЬ МОД ") + o.version;
-    if (have) v.secondary = L"ИГРАТЬ НА " + m.installed, g_secondary = Action::Play;
+    v.primary = (have ? lang::pick(L"ОБНОВИТЬ ДО ", L"UPDATE TO ") : lang::pick(L"УСТАНОВИТЬ МОД ", L"INSTALL MOD ")) +
+                o.version;
+    if (have) v.secondary = lang::pick(L"ИГРАТЬ НА ", L"PLAY ON ") + m.installed, g_secondary = Action::Play;
     if (o.source == Source::Bundle) {
       if (own_load) {  // (GitHub is silent or behind: the second ticket and the sheet are about the launcher's own load)
-        v.latest_label = L"В ЛАУНЧЕРЕ";
+        v.latest_label = lang::pick(L"В ЛАУНЧЕРЕ", L"INCLUDED");
         v.latest = o.version;
-        v.latest_note = about.protocol ? L"протокол " + std::to_wstring(about.protocol) : L"скачивать не нужно";
-        if (!about.title.empty() || !about.notes.empty()) {
-          v.paper_tab = L"ЧТО НОВОГО";
-          v.paper_meta = o.version + L" · уже в лаунчере";
-          v.paper_title = about.title;
-          v.paper_items = about.notes;
-          v.paper_link = L"Все изменения на GitHub";
+        v.latest_note = about.protocol ? lang::pick(L"протокол ", L"protocol ") + std::to_wstring(about.protocol)
+                                       : lang::pick(L"скачивать не нужно", L"no download needed");
+        if (!about.display_title().empty() || !about.display_notes().empty()) {
+          v.paper_tab = lang::pick(L"ЧТО НОВОГО", L"WHAT’S NEW");
+          v.paper_meta = o.version + lang::pick(L" · уже в лаунчере", L" · included");
+          v.paper_title = about.display_title();
+          v.paper_items = about.display_notes();
+          v.paper_link = lang::pick(L"Все изменения на GitHub", L"All changes on GitHub");
           g_paper_url = m.set.base + L"/releases";
         }
       }
-      v.hint = fresh + L"Установщик этой версии внутри лаунчера: скачивать ничего не нужно.";
+      v.hint = fresh + lang::pick(L"Установщик этой версии внутри лаунчера: скачивать ничего не нужно.",
+                                  L"The installer is built in. No download needed.");
     } else if (o.source == Source::Launcher) {
-      v.hint = m.latest.launcher + (m.latest.launcher_size ? L" · " + megabytes(m.latest.launcher_size) + L" МБ" : L"") +
-               L" · после загрузки сверяется SHA-256";
+      v.hint =
+          m.latest.launcher +
+          (m.latest.launcher_size ? L" · " + megabytes(m.latest.launcher_size) + lang::pick(L" МБ", L" MB") : L"") +
+          lang::pick(L" · после загрузки сверяется SHA-256", L" · SHA-256 verified after download");
     } else {
-      v.hint = m.latest.setup + (m.latest.setup_size ? L" · " + megabytes(m.latest.setup_size) + L" МБ" : L"") +
-               (m.latest.setup_sha256.empty() ? L" · контрольной суммы у этого релиза нет" : L" · после загрузки сверяется SHA-256");
+      v.hint = m.latest.setup +
+               (m.latest.setup_size ? L" · " + megabytes(m.latest.setup_size) + lang::pick(L" МБ", L" MB") : L"") +
+               (m.latest.setup_sha256.empty()
+                    ? lang::pick(L" · контрольной суммы у этого релиза нет", L" · no checksum for this release")
+                    : lang::pick(L" · после загрузки сверяется SHA-256", L" · SHA-256 verified after download"));
     }
     if (!have) {
       v.mark = Mark::Ok;
-      v.mark_text = L"Файлы игры не меняются: мод ставится рядом и убирается одной кнопкой.";
+      v.mark_text = lang::pick(L"Файлы игры не меняются: мод ставится рядом и убирается одной кнопкой.",
+                               L"The mod installs alongside the original files. Remove it with one click.");
     } else if (says_protocol) {
-      if (same_protocol) v.mark = Mark::Ok, v.mark_text = L"Протокол тот же: с друзьями на " + m.installed + L" играть можно.";
-      else v.mark = Mark::Warn, v.mark_text = L"Протокол новый: обновиться нужно всем игрокам.";
+      if (same_protocol)
+        v.mark = Mark::Ok,
+        v.mark_text = lang::pick(L"Протокол тот же: с друзьями на ", L"Same protocol. You can play with friends on ") +
+                      m.installed + lang::pick(L" играть можно.", L".");
+      else
+        v.mark = Mark::Warn, v.mark_text = lang::pick(L"Протокол новый: обновиться нужно всем игрокам.",
+                                                      L"New protocol. All players need to update.");
     } else {
-      v.mark_text = own_load ? L"В лаунчере версия мода новее, чем в папке игры." : L"Вышла новая версия мода.";
+      v.mark_text = own_load ? lang::pick(L"В лаунчере версия мода новее, чем в папке игры.",
+                                          L"The launcher includes a newer mod version.")
+                             : lang::pick(L"Вышла новая версия мода.", L"A new mod version is available.");
     }
   } else if (m.check == Check::Asking) {
     v.mark = Mark::Busy;
-    v.mark_text = L"Спрашиваю GitHub о последней версии";
+    v.mark_text = lang::pick(L"Спрашиваю GitHub о последней версии", L"Checking GitHub for updates");
     if (have) {
-      v.primary = L"ИГРАТЬ", v.icon = Icon::Play, g_primary = Action::Play;
+      v.primary = lang::pick(L"ИГРАТЬ", L"PLAY"), v.icon = Icon::Play, g_primary = Action::Play;
       v.hint = play_hint;
     } else {
-      v.primary = L"УСТАНОВИТЬ МОД", v.icon = Icon::Download, v.primary_on = false;
-      v.hint = L"Жду ответа GitHub: какая версия последняя.";
+      v.primary = lang::pick(L"УСТАНОВИТЬ МОД", L"INSTALL MOD"), v.icon = Icon::Download, v.primary_on = false;
+      v.hint =
+          lang::pick(L"Жду ответа GitHub: какая версия последняя.", L"Waiting for the latest version from GitHub.");
     }
   } else if (known) {
     const int order = update::compare(m.installed, m.latest.version);
@@ -583,34 +677,49 @@ view::View make_view() {
     v.ahead = order > 0;
     if (newer_self()) {
       v.mark = Mark::Warn;
-      v.mark_text = L"Вышла новая версия лаунчера: " + m.latest.version + L".";
-      v.primary = L"ОБНОВИТЬ ЛАУНЧЕР", v.icon = Icon::Download, g_primary = Action::UpdateSelf;
-      v.secondary = L"ИГРАТЬ", g_secondary = Action::Play;
-      v.hint = m.latest.launcher + (m.latest.launcher_size ? L" · " + megabytes(m.latest.launcher_size) + L" МБ" : L"") +
-               L" · после загрузки сверяется SHA-256";
+      v.mark_text =
+          lang::pick(L"Вышла новая версия лаунчера: ", L"A new launcher is available — ") + m.latest.version + L".";
+      v.primary = lang::pick(L"ОБНОВИТЬ ЛАУНЧЕР", L"UPDATE LAUNCHER"), v.icon = Icon::Download,
+      g_primary = Action::UpdateSelf;
+      v.secondary = lang::pick(L"ИГРАТЬ", L"PLAY"), g_secondary = Action::Play;
+      v.hint =
+          m.latest.launcher +
+          (m.latest.launcher_size ? L" · " + megabytes(m.latest.launcher_size) + lang::pick(L" МБ", L" MB") : L"") +
+          lang::pick(L" · после загрузки сверяется SHA-256", L" · SHA-256 verified after download");
     } else {
       v.mark = Mark::Ok;
-      v.mark_text = order > 0 ? L"У вас версия новее, чем последний релиз на GitHub." : L"У вас последняя версия. Новее на GitHub нет.";
-      v.primary = L"ИГРАТЬ", v.icon = Icon::Play, g_primary = Action::Play;
-      v.secondary = L"ПРОВЕРИТЬ ОБНОВЛЕНИЯ", g_secondary = Action::Ask;
+      v.mark_text = order > 0
+                        ? lang::pick(L"У вас версия новее, чем последний релиз на GitHub.",
+                                     L"Your version is newer than the latest GitHub release.")
+                        : lang::pick(L"У вас последняя версия. Новее на GitHub нет.", L"You have the latest version.");
+      v.primary = lang::pick(L"ИГРАТЬ", L"PLAY"), v.icon = Icon::Play, g_primary = Action::Play;
+      v.secondary = lang::pick(L"ПРОВЕРИТЬ ОБНОВЛЕНИЯ", L"CHECK FOR UPDATES"), g_secondary = Action::Ask;
       v.hint = play_hint;
-      v.paper_tab = L"В ЭТОЙ ВЕРСИИ";
+      v.paper_tab = lang::pick(L"В ЭТОЙ ВЕРСИИ", L"IN THIS VERSION");
     }
   } else {
     const bool failed = m.check == Check::Failed;
-    if (failed) v.mark = Mark::Bad, v.mark_text = L"GitHub не отвечает. Какая версия последняя — неизвестно.";
-    else v.mark_text = L"Проверка при запуске выключена.";
-    const wchar_t* ask = failed ? L"ПОВТОРИТЬ ПРОВЕРКУ" : L"ПРОВЕРИТЬ ОБНОВЛЕНИЯ";
+    if (failed)
+      v.mark = Mark::Bad, v.mark_text = lang::pick(L"GitHub не отвечает. Какая версия последняя — неизвестно.",
+                                                   L"GitHub is unavailable. Could not check for updates.");
+    else
+      v.mark_text = lang::pick(L"Проверка при запуске выключена.", L"Startup checks are off.");
+    const wchar_t* ask = failed ? lang::pick(L"ПОВТОРИТЬ ПРОВЕРКУ", L"TRY AGAIN")
+                                : lang::pick(L"ПРОВЕРИТЬ ОБНОВЛЕНИЯ", L"CHECK FOR UPDATES");
     if (have) {
-      v.primary = L"ИГРАТЬ НА " + m.installed, v.icon = Icon::Play, g_primary = Action::Play;
+      v.primary = lang::pick(L"ИГРАТЬ НА ", L"PLAY ON ") + m.installed, v.icon = Icon::Play, g_primary = Action::Play;
       v.secondary = ask, g_secondary = Action::Ask;
-      v.hint = L"Проверка обновлений игре не нужна: мод работает как раньше.";
+      v.hint = lang::pick(L"Проверка обновлений игре не нужна: мод работает как раньше.",
+                          L"You can keep playing while update checks are unavailable.");
     } else {
       v.primary = ask, v.icon = Icon::Retry, g_primary = Action::Ask;
-      v.hint = L"Чтобы поставить мод, лаунчеру нужен GitHub: проверьте связь или включите прокси в настройках.";
+      v.hint =
+          lang::pick(L"Чтобы поставить мод, лаунчеру нужен GitHub: проверьте связь или включите прокси в настройках.",
+                     L"Connect to GitHub to install the mod. Check your connection or set a proxy in Settings.");
     }
   }
-  if (m.launching && g_primary == Action::Play) v.primary = L"ИГРА ЗАПУСКАЕТСЯ", v.primary_on = false;
+  if (m.launching && g_primary == Action::Play)
+    v.primary = lang::pick(L"ИГРА ЗАПУСКАЕТСЯ", L"LAUNCHING"), v.primary_on = false;
   if (!m.error.empty()) v.mark = Mark::Bad, v.mark_text = m.error;
   return v;
 }
@@ -718,7 +827,8 @@ void run_job(JobPlan p, HWND hwnd) {
       const std::wstring got = update::sha256_of(to);
       if (got != sha) {
         DeleteFileW(to.c_str());
-        r->error = L"Контрольная сумма не совпала: файл повреждён в пути. Попробуйте ещё раз.";
+        r->error = lang::pick(L"Контрольная сумма не совпала: файл повреждён в пути. Попробуйте ещё раз.",
+                              L"Checksum mismatch. Please download the file again.");
         lab(L"job: sha256 " + got + L", the release says " + sha);
         return false;
       }
@@ -748,7 +858,7 @@ void run_job(JobPlan p, HWND hwnd) {
       lab(L"job: the installer's code is not believed: the folder has " + (now.empty() ? std::wstring(L"no mod") : now));
       ok = true;
     }
-    if (!ok) r->error = L"Не получилось: " + what;
+    if (!ok) r->error = lang::pick(L"Не получилось: ", L"Failed — ") + what;
     return ok;
   };
   // The release's installer, downloaded: the way for a launcher that cannot replace itself.
@@ -774,7 +884,9 @@ void run_job(JobPlan p, HWND hwnd) {
       g_stage = (int)Job::Verify;
       const std::wstring setup = unpack_bundle(p.own);
       lab(L"job: the installer inside the launcher (" + p.own + L")" + (setup.empty() ? L" could not be written out" : L""));
-      if (setup.empty()) r->error = L"Установщик из лаунчера не записался на диск.";
+      if (setup.empty())
+        r->error = lang::pick(L"Установщик из лаунчера не записался на диск.",
+                              L"Could not save the built-in installer to disk.");
       else ok = install(setup, false);
       break;
     }
@@ -803,7 +915,9 @@ void run_job(JobPlan p, HWND hwnd) {
         DeleteFileW(fresh.c_str());
         g_self_phase = false;
         if (p.kind == Kind::ViaLauncher) ok = by_setup();
-        else r->error = L"Лаунчер не обновился: в его папку нельзя писать.";
+        else
+          r->error = lang::pick(L"Лаунчер не обновился: в его папку нельзя писать.",
+                                L"The launcher cannot update in a read-only folder.");
       }
       break;
     }
@@ -815,7 +929,9 @@ void run_job(JobPlan p, HWND hwnd) {
         setup = gamedir::join(update::cache_dir(), L"tmntnet-setup-" + p.release.version + L".exe");
         if (!fetch(p.release.setup, setup, p.release.setup_sha256, p.release.setup_size)) break;
       }
-      if (setup.empty()) r->error = L"Установщика под рукой нет: чтобы скачать его, нужна связь с GitHub.";
+      if (setup.empty())
+        r->error = lang::pick(L"Установщика под рукой нет: чтобы скачать его, нужна связь с GitHub.",
+                              L"Connect to GitHub to download the installer.");
       else ok = install(setup, true);
       break;
     }
@@ -863,7 +979,7 @@ bool pick_folder(std::wstring& out) {
   DWORD opts = 0;
   dlg->GetOptions(&opts);
   dlg->SetOptions(opts | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM);
-  dlg->SetTitle(L"Папка игры (где лежит TMNT.EXE)");
+  dlg->SetTitle(lang::pick(L"Папка игры (где лежит TMNT.EXE)", L"Game folder containing TMNT.EXE"));
   IShellItem* init = nullptr;
   if (!m.set.game_dir.empty() && SUCCEEDED(SHCreateItemFromParsingName(m.set.game_dir.c_str(), nullptr, IID_PPV_ARGS(&init)))) {
     dlg->SetFolder(init);
@@ -888,6 +1004,7 @@ bool pick_folder(std::wstring& out) {
 
 void set_game_dir(const std::wstring& dir) {
   m.set.game_dir = dir;
+  if (m.settings_open) gset::load(dir);
   ini_set(L"game_dir", dir);
   m.installed = update::installed_version(dir);
   m.error.clear();
@@ -905,7 +1022,11 @@ void choose_folder() {
       if (m.check == Check::NotAsked && m.set.check_at_start) start_check();
       return;
     }
-    MessageBoxW(g_hwnd, (L"В этой папке нет TMNT.EXE:\n" + dir + L"\n\nУкажите папку, в которую установлена игра.").c_str(),
+    MessageBoxW(g_hwnd,
+                (lang::pick(L"В этой папке нет TMNT.EXE:\n", L"TMNT.EXE was not found in\n") + dir +
+                 lang::pick(L"\n\nУкажите папку, в которую установлена игра.",
+                            L"\n\nSelect the folder where you installed the game."))
+                    .c_str(),
                 kTitle, MB_OK | MB_ICONWARNING);
   }
 }
@@ -922,7 +1043,8 @@ void play() {
     sei.lpDirectory = m.set.game_dir.c_str();
     sei.nShow = SW_SHOWNORMAL;
     if (!ShellExecuteExW(&sei)) {
-      m.error = L"Игра не запустилась (ошибка " + std::to_wstring(GetLastError()) + L").";
+      m.error = lang::pick(L"Игра не запустилась (ошибка ", L"Could not start the game (error ") +
+                std::to_wstring(GetLastError()) + L").";
       return;
     }
   }
@@ -955,7 +1077,7 @@ void open_tab(int tab) {
   m.capture = -1;
   m.capture_note.clear();
   KillTimer(g_hwnd, kBusyTimer);
-  if (tab == 0 || m.fake_game >= 0) return;
+  if (m.fake_game >= 0) return;
   gset::load(game_ok() ? m.set.game_dir : std::wstring());
   m.game_busy = game_running_now();
   SetTimer(g_hwnd, kBusyTimer, 1500, nullptr);
@@ -1008,7 +1130,9 @@ void capture_key(int code) {
     m.capture_note.clear();
     lab(L"key: the wait is over, nothing changed");
   } else if (!gset::key_allowed(code)) {
-    m.capture_note = L"Клавишу «" + gset::key_name(code) + L"» игра в таблицу не берёт: нажмите другую. Esc — отмена.";
+    m.capture_note = lang::pick(L"Клавишу «", L"The game cannot bind “") + gset::key_name(code) +
+                     lang::pick(L"» игра в таблицу не берёт: нажмите другую. Esc — отмена.",
+                                L"”. Try another key or press Esc to cancel.");
     lab(L"key: " + gset::key_name(code) + L" is not taken by the game's table");
   } else {
     const int action = m.capture;
@@ -1074,6 +1198,21 @@ void act(int id) {
     m.capture_note.clear();
   }
   switch (id) {
+    case kLangRu:
+    case kLangEn:
+      if (!desktop::change(m.set.file, id == kLangEn))
+        m.error = lang::pick(L"Не удалось сохранить язык в launcher.ini", L"Could not save language to launcher.ini");
+      m.capture_note.clear();
+      if (g_edit)
+        SendMessageW(g_edit, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(lang::pick(L"адрес:порт", L"host:port")));
+      lab(std::wstring(L"language=") + desktop::code());
+      break;
+    case kSwitchF2:
+      if (m.settings_open && m.tab == 0 && game_ok() && !game_running_now() && gset::f2_available()) {
+        if (!gset::toggle_f2()) m.error = gset::error();
+        lab(gset::f2_enabled() ? L"F2=on" : L"F2=off");
+      }
+      break;
     case kSettings:
       if (m.job == Job::None) m.settings_open = !m.settings_open;
       if (m.settings_open) open_tab(m.tab);
@@ -1220,7 +1359,7 @@ void make_edit() {
   g_edit_font = edit_font();
   SendMessageW(g_edit, WM_SETFONT, reinterpret_cast<WPARAM>(g_edit_font), TRUE);
   SendMessageW(g_edit, EM_SETLIMITTEXT, 200, 0);
-  SendMessageW(g_edit, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(L"адрес:порт"));
+  SendMessageW(g_edit, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(lang::pick(L"адрес:порт", L"host:port")));
   g_edit_brush = CreateSolidBrush(RGB(0x0A, 0x13, 0x10));
   g_edit_proc = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(g_edit, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(edit_proc)));
 }
@@ -1275,11 +1414,12 @@ void on_check_done(CheckResult* r) {
     wchar_t at[16];
     swprintf(at, 16, L"%02d:%02d", t.wHour, t.wMinute);
     m.checked_at = at;
-    lab(L"check: latest " + m.latest.version + L" (" + m.latest.tag + L"), protocol " + std::to_wstring(m.latest.protocol) +
-        L" since " + m.latest.protocol_since + L", setup " + m.latest.setup + L" " + std::to_wstring(m.latest.setup_size) +
-        L" sha " + m.latest.setup_sha256 + L", launcher " + m.latest.launcher + L", title \"" + m.latest.title + L"\", notes " +
-        std::to_wstring(m.latest.notes.size()) + L", date " + m.latest.date);
-    for (const std::wstring& n : m.latest.notes) lab(L"check: note \"" + n + L"\"");
+    lab(L"check: latest " + m.latest.version + L" (" + m.latest.tag + L"), protocol " +
+        std::to_wstring(m.latest.protocol) + L" since " + m.latest.protocol_since + L", setup " + m.latest.setup +
+        L" " + std::to_wstring(m.latest.setup_size) + L" sha " + m.latest.setup_sha256 + L", launcher " +
+        m.latest.launcher + L", title \"" + m.latest.display_title() + L"\", notes " +
+        std::to_wstring(m.latest.display_notes().size()) + L", date " + m.latest.display_date());
+    for (const std::wstring& n : m.latest.display_notes()) lab(L"check: note \"" + n + L"\"");
     if (m.set.auto_install && game_ok() && !m.installed.empty() && offer().on && m.job == Job::None &&
         !update::game_running(m.set.game_dir)) {
       perform(Action::Update);
@@ -1319,7 +1459,7 @@ void on_job_done(JobResult* r) {
   if (restart) {  // the new launcher takes over
     std::wstring cmd = L"\"" + self_path() + L"\" /updated";
     if (apply) cmd += L" /apply";
-    if (m.set.file != default_ini()) cmd += L" /ini \"" + m.set.file + L"\"";
+    if (m.set.file != desktop::default_ini()) cmd += L" /ini \"" + m.set.file + L"\"";
     if (!g_log_file.empty()) cmd += L" /log \"" + g_log_file + L"\"";
     STARTUPINFOW si{sizeof(si)};
     PROCESS_INFORMATION pi{};
@@ -1334,7 +1474,8 @@ void on_job_done(JobResult* r) {
       DestroyWindow(g_hwnd);
       return;
     }
-    m.error = L"Новый лаунчер на месте, но не запустился: откройте его ещё раз.";
+    m.error = lang::pick(L"Новый лаунчер на месте, но не запустился: откройте его ещё раз.",
+                         L"The new launcher is installed. Open it again to finish.");
   }
   // (started to install what it carries: GitHub is asked once that is done)
   if (m.check == Check::NotAsked && m.set.check_at_start) start_check();
@@ -1347,7 +1488,7 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
       POINT p{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
       ScreenToClient(hwnd, &p);
       const float x = p.x / g_scale, y = p.y / g_scale;
-      return (y < view::kCaption && x < 824.0f) ? HTCAPTION : HTCLIENT;
+      return (y < view::kCaption && x < view::kLanguagesX) ? HTCAPTION : HTCLIENT;
     }
     case WM_ERASEBKGND: return 1;
     case WM_PAINT: on_paint(); return 0;
@@ -1527,11 +1668,9 @@ bool make_window(bool visible, const POINT* at) {
 // --- lab: canned states and their pictures ------------------------------------------------
 
 std::wstring today_text() {
-  static const wchar_t* kMonths[] = {L"января", L"февраля", L"марта", L"апреля", L"мая", L"июня",
-                                     L"июля", L"августа", L"сентября", L"октября", L"ноября", L"декабря"};
   SYSTEMTIME t;
   GetLocalTime(&t);
-  return std::to_wstring(t.wDay) + L" " + kMonths[t.wMonth - 1] + L" " + std::to_wstring(t.wYear);
+  return update::format_date(t.wYear, t.wMonth, t.wDay, lang::english());
 }
 
 // The pictures are about the release this file is built for: its version and
@@ -1549,7 +1688,7 @@ void canned(const std::wstring& state, std::wstring was) {
   m.installed = was;
   update::Release& r = m.latest;
   r = mine;
-  r.date = today_text();
+  r.date = r.date_en = today_text();
   if (HRSRC inside = FindResourceW(nullptr, MAKEINTRESOURCEW(RES_SETUP), RT_RCDATA)) r.setup_size = SizeofResource(nullptr, inside);
   r.setup_sha256 = std::wstring(64, L'0');
   r.launcher = L"tmntnet-launcher.exe";
@@ -1571,7 +1710,8 @@ void canned(const std::wstring& state, std::wstring was) {
     m.fake_own = r.version;
     m.check = Check::NotAsked;
   } else if (state == L"checking") m.check = Check::Asking;
-  else if (state == L"settings") m.settings_open = true;
+  else if (state == L"settings")
+    m.settings_open = true, gset::load_canned();
   else if (state == L"graphics" || state == L"sound" || state == L"controls" || state == L"controls-key") {
     m.settings_open = true;
     m.tab = state == L"sound" ? 2 : state == L"graphics" ? 1 : 3;
@@ -1593,7 +1733,8 @@ void canned(const std::wstring& state, std::wstring was) {
     m.set.proxy.mode = net::Proxy::Own;
     m.set.proxy.address = L"127.0.0.1:8080";
   } else if (state == L"error") {
-    m.error = L"Сервер загрузок GitHub не отвечает: включите прокси в настройках.";
+    m.error = lang::pick(L"Сервер загрузок GitHub не отвечает: включите прокси в настройках.",
+                         L"The GitHub download server is unavailable. Try a proxy in Settings.");
     m.error_host = L"release-assets.githubusercontent.com";
   } else if (state == L"downloading") {
     m.job = Job::Download;
@@ -1631,15 +1772,36 @@ int control_of(const std::wstring& name) {
   static const struct {
     const wchar_t* name;
     int id;
-  } kNames[] = {{L"primary", view::kPrimary}, {L"secondary", view::kSecondary}, {L"cancel", view::kCancel},
-                {L"settings", view::kSettings}, {L"back", view::kBack}, {L"check", view::kSwitchCheck},
-                {L"auto", view::kSwitchAuto}, {L"proxy_none", view::kProxyNone}, {L"proxy_system", view::kProxySystem},
-                {L"proxy_own", view::kProxyOwn}, {L"uninstall", view::kUninstall}, {L"log", view::kOpenLog},
-                {L"swatch0", view::kSwatch0}, {L"swatch1", view::kSwatch1}, {L"swatch2", view::kSwatch2},
-                {L"swatch3", view::kSwatch3}, {L"paper", view::kPaperLink}, {L"repo", view::kRepoLink},
-                {L"tab_launcher", view::kTab0}, {L"tab_graphics", view::kTab1}, {L"tab_sound", view::kTab2},
-                {L"tab_controls", view::kTab3}, {L"self", view::kSwitchSelf}, {L"reset", view::kReset},
-                {L"player1", view::kPlayer1}, {L"player2", view::kPlayer2}, {L"layout.prev", view::kLayoutPrev},
+  } kNames[] = {{L"primary", view::kPrimary},
+                {L"secondary", view::kSecondary},
+                {L"cancel", view::kCancel},
+                {L"en", view::kLangEn},
+                {L"ru", view::kLangRu},
+                {L"f2", view::kSwitchF2},
+                {L"settings", view::kSettings},
+                {L"back", view::kBack},
+                {L"check", view::kSwitchCheck},
+                {L"auto", view::kSwitchAuto},
+                {L"proxy_none", view::kProxyNone},
+                {L"proxy_system", view::kProxySystem},
+                {L"proxy_own", view::kProxyOwn},
+                {L"uninstall", view::kUninstall},
+                {L"log", view::kOpenLog},
+                {L"swatch0", view::kSwatch0},
+                {L"swatch1", view::kSwatch1},
+                {L"swatch2", view::kSwatch2},
+                {L"swatch3", view::kSwatch3},
+                {L"paper", view::kPaperLink},
+                {L"repo", view::kRepoLink},
+                {L"tab_launcher", view::kTab0},
+                {L"tab_graphics", view::kTab1},
+                {L"tab_sound", view::kTab2},
+                {L"tab_controls", view::kTab3},
+                {L"self", view::kSwitchSelf},
+                {L"reset", view::kReset},
+                {L"player1", view::kPlayer1},
+                {L"player2", view::kPlayer2},
+                {L"layout.prev", view::kLayoutPrev},
                 {L"layout.next", view::kLayoutNext}};
   for (auto& n : kNames)
     if (name == n.name) return n.id;
@@ -1777,6 +1939,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
   SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
   int argc = 0;
   wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+  std::wstring language;
   std::wstring shot, state = L"update", was, feed, feed_tag, check_dir;
   float scale = 1.0f;
   int accent = -1;
@@ -1787,6 +1950,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     const std::wstring a = argv[i];
     const bool more = i + 1 < argc;
     if (a == L"/ini" && more) m.set.file = argv[++i];
+    else if (a == L"/lang" && more)
+      language = argv[++i];
     else if (a == L"/log" && more) g_log_file = argv[++i];
     else if (a == L"/shot" && more) shot = argv[++i];
     else if (a == L"/state" && more) state = argv[++i];
@@ -1816,10 +1981,17 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
   }
   LocalFree(argv);
 
+  if (m.set.file.empty() && shot.empty() && feed.empty() && check_dir.empty() && !fonts)
+    m.set.file = desktop::default_ini();
+  desktop::load(m.set.file, language);
+  lab(std::wstring(L"language=") + desktop::code());
   std::wstring problem;
   if (!gfx::init(&problem)) {
-    MessageBoxW(nullptr, (L"Не удалось запустить " + problem + L": лаунчеру нужна Windows 7 или новее.").c_str(), kTitle,
-                MB_OK | MB_ICONERROR);
+    MessageBoxW(nullptr,
+                (lang::pick(L"Не удалось запустить ", L"Could not start ") + problem +
+                 lang::pick(L": лаунчеру нужна Windows 7 или новее.", L". The launcher requires Windows 7 or later."))
+                    .c_str(),
+                kTitle, MB_OK | MB_ICONERROR);
     return 3;
   }
   if (fonts) {
@@ -1842,10 +2014,11 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     }
     update::Release r;
     const bool found = update::from_feed(text, feed_tag, r);
-    lab(std::wstring(L"feed: ") + (found ? L"found" : L"NOT found") + L"; date " + r.date + L"; protocol " + std::to_wstring(r.protocol) +
-        L" since " + r.protocol_since + L"; setup " + r.setup + L" " + std::to_wstring(r.setup_size) + L" " + r.setup_sha256 +
-        L"; launcher " + r.launcher + L" " + std::to_wstring(r.launcher_size) + L" " + r.launcher_sha256 + L"; title \"" + r.title + L"\"");
-    for (const std::wstring& n : r.notes) lab(L"feed: note \"" + n + L"\"");
+    lab(std::wstring(L"feed: ") + (found ? L"found" : L"NOT found") + L"; date " + r.display_date() + L"; protocol " +
+        std::to_wstring(r.protocol) + L" since " + r.protocol_since + L"; setup " + r.setup + L" " +
+        std::to_wstring(r.setup_size) + L" " + r.setup_sha256 + L"; launcher " + r.launcher + L" " +
+        std::to_wstring(r.launcher_size) + L" " + r.launcher_sha256 + L"; title \"" + r.display_title() + L"\"");
+    for (const std::wstring& n : r.display_notes()) lab(L"feed: note \"" + n + L"\"");
     gfx::shutdown();
     return found ? 0 : 1;
   }
@@ -1858,7 +2031,6 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
   }
 
   const bool lab_run = !g_snap_file.empty() || !g_lab_steps.empty();
-  if (m.set.file.empty()) m.set.file = default_ini();
   load_settings();
   DeleteFileW((self_path() + L".old").c_str());  // (what an update of the launcher left)
   HANDLE once = nullptr;

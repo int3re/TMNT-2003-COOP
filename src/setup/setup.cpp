@@ -23,6 +23,8 @@
 #include "common/version.h"
 #include "setup/payload_ids.h"
 
+#include "common/desktop_language.h"
+
 namespace {
 
 const wchar_t* kTitle = L"TMNT Netplay " TEXT(TMNTNET_VERSION);
@@ -157,11 +159,13 @@ Result put(const std::wstring& dir, int id, const std::wstring& name, Manifest& 
     std::wstring bak = join(bdir, name);
     if (!MoveFileExW(dst.c_str(), bak.c_str(), MOVEFILE_REPLACE_EXISTING)) {
       DWORD e = GetLastError();
-      log += L"не удалось сохранить старый " + name + L": " + last_error_text(e) + L"\n";
+      log += lang::pick(L"не удалось сохранить старый ", L"could not back up ") + name + L": " + last_error_text(e) +
+             L"\n";
       return e == ERROR_ACCESS_DENIED ? Result::AccessDenied : Result::Failed;
     }
     m.backups.emplace_back(name, std::wstring(kBackupDir) + L"\\" + name);
-    log += L"старый " + name + L" сохранён в " + kBackupDir + L"\\\n";
+    log += lang::pick(L"старый ", L"previous ") + name + lang::pick(L" сохранён в ", L" backed up to ") + kBackupDir +
+           L"\\\n";
   }
   const void* data = nullptr;
   DWORD size = 0, err = 0;
@@ -169,11 +173,11 @@ Result put(const std::wstring& dir, int id, const std::wstring& name, Manifest& 
     data = override_data->data();
     size = (DWORD)override_data->size();
   } else if (!read_resource(id, data, size)) {
-    log += L"в установщике нет файла " + name + L"\n";
+    log += lang::pick(L"в установщике нет файла ", L"missing installer file ") + name + L"\n";
     return Result::Failed;
   }
   if (!write_file(dst, data, size, err)) {
-    log += L"не удалось записать " + name + L": " + last_error_text(err) + L"\n";
+    log += lang::pick(L"не удалось записать ", L"could not write ") + name + L": " + last_error_text(err) + L"\n";
     return err == ERROR_ACCESS_DENIED ? Result::AccessDenied : Result::Failed;
   }
   if (!ours) m.files.push_back(name);
@@ -230,17 +234,25 @@ void apply_recommended(const std::wstring& dir, Manifest& m, std::wstring& log) 
     size_t e = out.find('\n', at);
     at = e == std::string::npos ? out.size() : e + 1;
   }
-  out.insert(at, std::string("; ") + kRecommendedMark + " (установщик ставит рекомендованные настройки один раз; дальше они ваши)" + nl);
+  out.insert(at, std::string("; ") + kRecommendedMark +
+                     lang::pick(" (установщик ставит рекомендованные настройки один раз; дальше они ваши)",
+                                " (the installer applies recommended settings once and preserves later changes)") +
+                     nl);
   CreateDirectoryW(join(dir, kBackupDir).c_str(), nullptr);
   DWORD err = 0;
   if (!CopyFileW(path.c_str(), join(dir, kIniBefore).c_str(), FALSE) || !write_file(path, out.data(), (DWORD)out.size(), err)) {
-    log += L"tmntnet.ini: рекомендованные настройки не записаны: " + last_error_text(err ? err : GetLastError()) + L"\n";
+    log += lang::pick(L"tmntnet.ini: рекомендованные настройки не записаны: ",
+                      L"could not apply recommended settings to tmntnet.ini — ") +
+           last_error_text(err ? err : GetLastError()) + L"\n";
     return;
   }
   bool listed = false;
   for (auto& f : m.files) listed = listed || _wcsicmp(f.c_str(), kIniBefore) == 0;
   if (!listed) m.files.push_back(kIniBefore);
-  if (display) log += L"tmntnet.ini: экран — без рамки на весь монитор (рекомендуется); прежний файл: " + std::wstring(kIniBefore) + L"\n";
+  if (display)
+    log += lang::pick(L"tmntnet.ini: экран — без рамки на весь монитор (рекомендуется); прежний файл: ",
+                      L"tmntnet.ini now uses borderless fullscreen. Previous file — ") +
+           std::wstring(kIniBefore) + L"\n";
 }
 
 // Steam transport files, only when this installer carries steam_api.dll (a
@@ -313,16 +325,20 @@ void bring_back_mouse_keys(const std::wstring& dir, std::wstring& log) {
   now[kSettingsSum] = (char)settings_sum(now);
   DWORD err = 0;
   if (!CopyFileW(path.c_str(), kept_path.c_str(), FALSE) || !write_file(path, now.data(), (DWORD)now.size(), err)) {
-    log += L"savesetting.dat: кнопки мыши в таблицу клавиш не вернулись: " + last_error_text(err ? err : GetLastError()) + L"\n";
+    log += lang::pick(L"savesetting.dat: кнопки мыши в таблицу клавиш не вернулись: ",
+                      L"could not restore mouse bindings in savesetting.dat — ") +
+           last_error_text(err ? err : GetLastError()) + L"\n";
     return;
   }
-  log += L"savesetting.dat: кнопки мыши снова в таблице клавиш, как до удаления мода (" + std::to_wstring(changed) +
-         L"; прежний файл: savesetting.dat.tmntnet)\n";
+  log += lang::pick(L"savesetting.dat: кнопки мыши снова в таблице клавиш, как до удаления мода (",
+                    L"restored previous mouse bindings in savesetting.dat (") +
+         std::to_wstring(changed) +
+         lang::pick(L"; прежний файл: savesetting.dat.tmntnet)\n", L", backup in savesetting.dat.tmntnet)\n");
 }
 
 Result install_host(const std::wstring& dir, std::wstring& log) {
   if (!exists(join(dir, L"TMNT.EXE"))) {
-    log += L"в папке нет TMNT.EXE\n";
+    log += lang::pick(L"в папке нет TMNT.EXE\n", L"TMNT.EXE is missing from this folder\n");
     return Result::Failed;
   }
   Manifest m;
@@ -333,7 +349,8 @@ Result install_host(const std::wstring& dir, std::wstring& log) {
   bool ours = false;
   for (auto& f : m.files) ours = ours || _wcsicmp(f.c_str(), L"winmm.dll") == 0;
   if (exists(loader) && !ours && file_contains(loader, "IsUltimateASILoader")) {
-    log += L"winmm.dll: уже стоит Ultimate ASI Loader, используется он\n";
+    log += lang::pick(L"winmm.dll: уже стоит Ultimate ASI Loader, используется он\n",
+                      L"using the existing Ultimate ASI Loader (winmm.dll)\n");
   } else {
     r = put(dir, RES_UAL, L"winmm.dll", m, log);
   }
@@ -344,7 +361,7 @@ Result install_host(const std::wstring& dir, std::wstring& log) {
     bool ini_ours = false;
     for (auto& f : m.files) ini_ours = ini_ours || _wcsicmp(f.c_str(), L"tmntnet.ini") == 0;
     if (exists(ini) && ini_ours) {
-      log += L"tmntnet.ini: оставлены ваши настройки\n";
+      log += lang::pick(L"tmntnet.ini: оставлены ваши настройки\n", L"kept your settings in tmntnet.ini\n");
       apply_recommended(dir, m, log);
     } else {
       std::string text = with_role(payload_text(RES_INI), "host");
@@ -357,7 +374,8 @@ Result install_host(const std::wstring& dir, std::wstring& log) {
   std::wstring old_shim = join(dir, L"dinput8.dll");
   if (r == Result::Ok && exists(old_shim) && file_contains(old_shim, "[dinput8 shim]")) {
     DeleteFileW(old_shim.c_str());
-    log += L"удалён старый загрузчик dinput8.dll (tmntnet 0.1)\n";
+    log += lang::pick(L"удалён старый загрузчик dinput8.dll (tmntnet 0.1)\n",
+                      L"removed the old dinput8.dll loader (tmntnet 0.1)\n");
   }
   m.save(dir, L"host");
   return r;
@@ -366,7 +384,7 @@ Result install_host(const std::wstring& dir, std::wstring& log) {
 Result install_client(const std::wstring& dir, std::wstring& log) {
   if (!CreateDirectoryW(dir.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) {
     DWORD e = GetLastError();
-    log += L"не удалось создать папку: " + last_error_text(e) + L"\n";
+    log += lang::pick(L"не удалось создать папку: ", L"could not create folder ") + last_error_text(e) + L"\n";
     return e == ERROR_ACCESS_DENIED ? Result::AccessDenied : Result::Failed;
   }
   Manifest m;
@@ -377,7 +395,7 @@ Result install_client(const std::wstring& dir, std::wstring& log) {
     bool ini_ours = false;
     for (auto& f : m.files) ini_ours = ini_ours || _wcsicmp(f.c_str(), L"tmntnet.ini") == 0;
     if (exists(join(dir, L"tmntnet.ini")) && ini_ours) {
-      log += L"tmntnet.ini: оставлены ваши настройки\n";
+      log += lang::pick(L"tmntnet.ini: оставлены ваши настройки\n", L"kept your settings in tmntnet.ini\n");
     } else {
       std::string text = with_role(payload_text(RES_INI), "client");
       r = put(dir, RES_INI, L"tmntnet.ini", m, log, &text);
@@ -422,22 +440,27 @@ void restore_mouse_keys(const std::wstring& dir, std::wstring& log) {
   std::wstring copy = join(dir, L"savesetting.dat.tmntnet");
   DWORD err = 0;
   if (!CopyFileW(path.c_str(), copy.c_str(), FALSE)) {
-    log += L"savesetting.dat: кнопки мыши в таблице клавиш оставлены (не удалось сделать копию: " +
+    log += lang::pick(L"savesetting.dat: кнопки мыши в таблице клавиш оставлены (не удалось сделать копию: ",
+                      L"kept mouse bindings in savesetting.dat (backup failed — ") +
            last_error_text(GetLastError()) + L")\n";
     return;
   }
   if (!write_file(path, s.data(), (DWORD)s.size(), err)) {
-    log += L"savesetting.dat: не удалось записать: " + last_error_text(err) + L"\n";
+    log += lang::pick(L"savesetting.dat: не удалось записать: ", L"could not write savesetting.dat — ") +
+           last_error_text(err) + L"\n";
     return;
   }
-  log += L"savesetting.dat: вместо кнопок мыши в таблице клавиш снова клавиши игры (" + std::to_wstring(changed) +
-         L"; прежний файл: savesetting.dat.tmntnet)\n";
+  log += lang::pick(L"savesetting.dat: вместо кнопок мыши в таблице клавиш снова клавиши игры (",
+                    L"replaced mouse bindings in savesetting.dat with the original keys (") +
+         std::to_wstring(changed) +
+         lang::pick(L"; прежний файл: savesetting.dat.tmntnet)\n", L", backup in savesetting.dat.tmntnet)\n");
 }
 
 Result uninstall(const std::wstring& dir, std::wstring& log) {
   Manifest m;
   if (!m.load(dir)) {
-    log += L"в папке нет " + std::wstring(kManifest) + L": tmntnet здесь не установлен\n";
+    log += lang::pick(L"в папке нет ", L"missing file ") + std::wstring(kManifest) +
+           lang::pick(L": tmntnet здесь не установлен\n", L". The mod is not installed here\n");
     return Result::Failed;
   }
   Result r = Result::Ok;
@@ -445,16 +468,16 @@ Result uninstall(const std::wstring& dir, std::wstring& log) {
     std::wstring p = join(dir, f);
     if (exists(p) && !DeleteFileW(p.c_str())) {
       DWORD e = GetLastError();
-      log += L"не удалось удалить " + f + L": " + last_error_text(e) + L"\n";
+      log += lang::pick(L"не удалось удалить ", L"could not remove ") + f + L": " + last_error_text(e) + L"\n";
       r = e == ERROR_ACCESS_DENIED ? Result::AccessDenied : Result::Failed;
     } else {
-      log += L"удалён " + f + L"\n";
+      log += lang::pick(L"удалён ", L"removed ") + f + L"\n";
     }
   }
   for (auto& b : m.backups) {
     if (MoveFileExW(join(dir, b.second).c_str(), join(dir, b.first).c_str(),
                     MOVEFILE_REPLACE_EXISTING))
-      log += L"восстановлен " + b.first + L"\n";
+      log += lang::pick(L"восстановлен ", L"restored ") + b.first + L"\n";
   }
   for (const wchar_t* extra : {L"tmntnet.log", L"tmntnet-client.log"})
     DeleteFileW(join(dir, extra).c_str());
@@ -538,8 +561,10 @@ int task_dialog(const wchar_t* main, const wchar_t* content,
 
 // The window: two buttons and the game folder (found by itself: the
 // registry, or the installer lying next to TMNT.EXE; the link picks another).
-constexpr int kInstallButton = 100, kRemoveButton = 101;
-const wchar_t* kPickTitle = L"Папка игры (где лежит TMNT.EXE)";
+constexpr int kInstallButton = 100, kRemoveButton = 101, kLanguageButton = 102;
+const wchar_t* pick_title() {
+  return lang::pick(L"Папка игры (где лежит TMNT.EXE)", L"Game folder containing TMNT.EXE");
+}
 
 bool game_in(const std::wstring& dir) { return !dir.empty() && exists(join(dir, L"TMNT.EXE")); }
 bool installed_in(const std::wstring& dir) { return !dir.empty() && exists(join(dir, kManifest)); }
@@ -548,8 +573,11 @@ struct MainDialog {
   std::wstring dir;
   std::wstring text;  // the content shown (kept alive for the dialog)
   void describe() {
-    text = game_in(dir) ? L"Папка игры: " + dir + L"\n<a href=\"pick\">Другая папка</a>"
-                        : L"Папка игры не найдена. <a href=\"pick\">Указать папку игры</a>";
+    text = game_in(dir)
+               ? lang::pick(L"Папка игры: ", L"Game folder — ") + dir +
+                     lang::pick(L"\n<a href=\"pick\">Другая папка</a>", L"\n<a href=\"pick\">Choose another folder</a>")
+               : lang::pick(L"Папка игры не найдена. <a href=\"pick\">Указать папку игры</a>",
+                            L"Game folder not found. <a href=\"pick\">Choose game folder</a>");
   }
 };
 
@@ -557,7 +585,7 @@ HRESULT CALLBACK main_dialog_proc(HWND hwnd, UINT msg, WPARAM, LPARAM, LONG_PTR 
   MainDialog& d = *reinterpret_cast<MainDialog*>(data);
   if (msg == TDN_HYPERLINK_CLICKED) {
     std::wstring picked;
-    if (pick_folder(kPickTitle, d.dir, picked, hwnd)) d.dir = picked;
+    if (pick_folder(pick_title(), d.dir, picked, hwnd)) d.dir = picked;
     d.describe();
     SendMessageW(hwnd, TDM_SET_ELEMENT_TEXT, TDE_CONTENT, reinterpret_cast<LPARAM>(d.text.c_str()));
   }
@@ -566,33 +594,47 @@ HRESULT CALLBACK main_dialog_proc(HWND hwnd, UINT msg, WPARAM, LPARAM, LONG_PTR 
   return S_OK;
 }
 
-Action ask_action(std::wstring& dir) {
+Action ask_action(std::wstring& dir, const std::wstring& preference) {
   MainDialog d;
   d.dir = find_game_dir();
-  d.describe();
-  TASKDIALOG_BUTTON b[] = {{kInstallButton, L"Установить мод"}, {kRemoveButton, L"Удалить"}};
-  TASKDIALOGCONFIG c{sizeof(c)};
-  c.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION | TDF_ENABLE_HYPERLINKS;
-  c.pszWindowTitle = kTitle;
-  c.pszMainInstruction = L"Сетевая игра для TMNT (2003)";
-  c.pszContent = d.text.c_str();
-  c.cButtons = 2;
-  c.pButtons = b;
-  c.nDefaultButton = kInstallButton;
-  c.pfCallback = main_dialog_proc;
-  c.lpCallbackData = reinterpret_cast<LONG_PTR>(&d);
-  int pressed = IDCANCEL;
-  if (FAILED(TaskDialogIndirect(&c, &pressed, nullptr, nullptr))) return kNone;
-  dir = d.dir;
-  return pressed == kInstallButton ? kHost : pressed == kRemoveButton ? kUninstall : kNone;
+  // Keep the selected folder when rebuilding the translated dialog.
+  for (;;) {
+    d.describe();
+    TASKDIALOG_BUTTON b[] = {{kInstallButton, lang::pick(L"Установить мод", L"Install mod")},
+                             {kRemoveButton, lang::pick(L"Удалить", L"Uninstall")},
+                             {kLanguageButton, lang::pick(L"English", L"Русский")}};
+    TASKDIALOGCONFIG c{sizeof(c)};
+    c.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION | TDF_ENABLE_HYPERLINKS;
+    c.pszWindowTitle = kTitle;
+    c.pszMainInstruction = lang::pick(L"Сетевая игра для TMNT (2003)", L"Online co-op for TMNT (2003)");
+    c.pszContent = d.text.c_str();
+    c.cButtons = 3;
+    c.pButtons = b;
+    c.nDefaultButton = kInstallButton;
+    c.pfCallback = main_dialog_proc;
+    c.lpCallbackData = reinterpret_cast<LONG_PTR>(&d);
+    int pressed = IDCANCEL;
+    if (FAILED(TaskDialogIndirect(&c, &pressed, nullptr, nullptr))) return kNone;
+    if (pressed == kLanguageButton) {
+      if (!desktop::change(preference, !lang::english()))
+        message(lang::pick(L"Не удалось сохранить язык в launcher.ini.", L"Could not save language to launcher.ini."),
+                true);
+      continue;
+    }
+    dir = d.dir;
+    return pressed == kInstallButton ? kHost : pressed == kRemoveButton ? kUninstall : kNone;
+  }
 }
 
 // No folder with TMNT.EXE (or with tmntnet in it, to remove): the player shows it.
 bool pick_until(std::wstring& dir, bool (*good)(const std::wstring&), const wchar_t* missing) {
   while (!good(dir)) {
-    if (!dir.empty()) message(std::wstring(missing) + L"\n" + dir + L"\n\nУкажите папку игры.", true);
+    if (!dir.empty())
+      message(
+          std::wstring(missing) + L"\n" + dir + lang::pick(L"\n\nУкажите папку игры.", L"\n\nSelect the game folder."),
+          true);
     std::wstring picked;
-    if (!pick_folder(kPickTitle, dir, picked)) return false;
+    if (!pick_folder(pick_title(), dir, picked)) return false;
     dir = picked;
   }
   return true;
@@ -600,10 +642,12 @@ bool pick_until(std::wstring& dir, bool (*good)(const std::wstring&), const wcha
 
 bool confirm_dir(const wchar_t* what, std::wstring& dir, const wchar_t* pick_title) {
   for (;;) {
-    std::wstring text = std::wstring(what) + L"\n\n" + (dir.empty() ? L"(папка не выбрана)" : dir);
-    std::vector<std::pair<int, std::wstring>> b = {{201, L"Выбрать другую папку"}};
-    if (!dir.empty()) b.insert(b.begin(), {200, L"Продолжить"});
-    int r = task_dialog(L"Папка", text.c_str(), b, false);
+    std::wstring text =
+        std::wstring(what) + L"\n\n" + (dir.empty() ? lang::pick(L"(папка не выбрана)", L"(no folder selected)") : dir);
+    std::vector<std::pair<int, std::wstring>> b = {
+        {201, lang::pick(L"Выбрать другую папку", L"Choose another folder")}};
+    if (!dir.empty()) b.insert(b.begin(), {200, lang::pick(L"Продолжить", L"Continue")});
+    int r = task_dialog(lang::pick(L"Папка", L"Folder"), text.c_str(), b, false);
     if (r == 200) return true;
     if (r != 201) return false;
     std::wstring picked;
@@ -629,43 +673,54 @@ int run(Action action, std::wstring dir, bool interactive) {
   const wchar_t* flag = L"";
   if (action == kHost) {
     if (interactive && dir.empty()) dir = find_game_dir();
-    if (interactive && !pick_until(dir, game_in, L"В этой папке нет TMNT.EXE:")) return 1;
+    if (interactive &&
+        !pick_until(dir, game_in, lang::pick(L"В этой папке нет TMNT.EXE:", L"TMNT.EXE is missing from this folder")))
+      return 1;
     r = install_host(dir, log);
     flag = L"/host";
   } else if (action == kClient) {
     if (interactive && dir.empty()) dir = default_client_dir();
-    if (interactive && !confirm_dir(L"Куда установить клиент:", dir, L"Папка для клиента"))
+    if (interactive && !confirm_dir(lang::pick(L"Куда установить клиент:", L"Where should the client be installed?"),
+                                    dir, lang::pick(L"Папка для клиента", L"Client folder")))
       return 1;
     r = install_client(dir, log);
     flag = L"/client";
   } else if (action == kUninstall) {
     if (interactive && dir.empty()) dir = find_game_dir();
-    if (interactive && !pick_until(dir, installed_in, L"В этой папке мод не установлен:")) return 1;
+    if (interactive &&
+        !pick_until(dir, installed_in,
+                    lang::pick(L"В этой папке мод не установлен:", L"The mod is not installed in this folder")))
+      return 1;
     r = uninstall(dir, log);
     flag = L"/uninstall";
   }
 
   if (r == Result::AccessDenied && interactive) {
-    if (relaunch_elevated(std::wstring(flag) + L" \"" + dir + L"\"")) return 0;
+    if (relaunch_elevated(std::wstring(L"/lang ") + desktop::code() + L" " + flag + L" \"" + dir + L"\"")) return 0;
   }
   if (r == Result::Ok) {
     std::wstring done;
     if (action == kHost)
-      done = L"Мод установлен.\n\n" + dir +
-             L"\n\nЗапускайте игру как обычно. Игра по сети — пункт СЕТЕВАЯ ИГРА в главном меню.\n"
-             L"Настройки уже рекомендованные: на весь экран без рамки, широкий формат, высокое качество "
-             L"(меняются в игре: ПАРАМЕТРЫ → ПАРАМЕТРЫ ГРАФИКИ).";
+      done = lang::pick(L"Мод установлен.\n\n", L"Mod installed.\n\n") + dir +
+             lang::pick(
+                 L"\n\nЗапускайте игру как обычно. Игра по сети — пункт СЕТЕВАЯ ИГРА в главном меню.\n"
+                 L"Настройки уже рекомендованные: на весь экран без рамки, широкий формат, высокое качество "
+                 L"(меняются в игре: ПАРАМЕТРЫ → ПАРАМЕТРЫ ГРАФИКИ).",
+                 L"\n\nLaunch the game as usual. Choose NETWORK in the main menu to play online.\nChange borderless "
+                 L"mode, widescreen and quality under Options → Display Settings.");
     else if (action == kUninstall)
-      done = L"Мод удалён: игра — как до установки.\n\n" + dir;
+      done = lang::pick(L"Мод удалён: игра — как до установки.\n\n", L"Mod removed. Original game restored.\n\n") + dir;
     else
-      done = L"Готово. Установлено в:\n" + dir + L"\n\nЗапускайте tmntnet-client.exe, когда хост запустит игру.";
+      done = lang::pick(L"Готово. Установлено в:\n", L"Installed in\n") + dir +
+             lang::pick(L"\n\nЗапускайте tmntnet-client.exe, когда хост запустит игру.",
+                        L"\n\nStart tmntnet-client.exe after the host launches the game.");
     if (g_quiet) done += L"\n\n" + log;  // (the files, for scripts)
     message(done);
     if (action == kClient && interactive)
       ShellExecuteW(nullptr, L"open", dir.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
     return 0;
   }
-  message(L"Не получилось.\n\n" + log, true);
+  message(lang::pick(L"Не получилось.\n\n", L"Operation failed.\n\n") + log, true);
   return 2;
 }
 
@@ -676,16 +731,23 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
   int argc = 0;
   wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
   Action action = kNone;
-  std::wstring dir;
+  std::wstring dir, language, preference;
   for (int i = 1; i < argc; ++i) {
     std::wstring a = argv[i];
     if (a == L"/quiet") g_quiet = true;
+    else if (a == L"/lang" && i + 1 < argc)
+      language = argv[++i];
+    else if (a == L"/ini" && i + 1 < argc)
+      preference = argv[++i];
     else if (a == L"/host") action = kHost;
     else if (a == L"/client") action = kClient;
     else if (a == L"/uninstall") action = kUninstall;
     else dir = a;
   }
   LocalFree(argv);
+  if (preference.empty() && (language.empty() || !g_quiet)) preference = desktop::default_ini();
+  desktop::load(preference, language);
+  if (g_quiet && action == kNone) return 1;
   // Print to the parent's console when there is one. Started without any (by
   // tmntnet-launcher.exe), stdout stays as it is and a print does nothing; a
   // freopen that fails would close it, and the next print would end the
@@ -700,7 +762,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
   if (action != kNone) {
     rc = run(action, dir, !g_quiet);
   } else {
-    Action a = ask_action(dir);
+    Action a = ask_action(dir, preference);
     rc = a == kNone ? 1 : run(a, dir, true);
   }
   CoUninitialize();

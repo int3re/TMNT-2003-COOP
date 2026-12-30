@@ -25,6 +25,9 @@ void load(const std::wstring& game_dir);
 // Values for a picture: no file is read or written.
 void load_canned();
 
+bool f2_available();
+bool f2_enabled();
+bool toggle_f2();
 bool has_mod();     // tmntnet.ini is there
 bool has_levels();  // savesetting.dat is there and whole (the game has run once)
 

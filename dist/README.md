@@ -1,10 +1,23 @@
 # tmntnet: сетевой кооп, широкий экран и настройки для TMNT (2003, PC)
 
-## Что нового в 0.17.0
+## Language / Язык · 0.18.0
 
-- В английской игре ищите **NETWORK**. Язык добавленных меню определяется по
-  `TMNT.DAT`. Чтобы выбрать его вручную, в `tmntnet.ini` в разделе `[ui]`
-  поставьте `language=en` или `language=ru`. Лаунчер и окно F2 остаются на русском.
+- Choose **EN** or **RU** at the top of the launcher. In setup, click **English**
+  or **Русский**. Both apps remember your choice. They start in Russian on
+  Russian Windows and in English elsewhere.
+- Install the mod, close the game and turn on **F2** in launcher settings.
+  Launch the game, press **F2** and choose **Auto**, **English** or **Русский**.
+  F2 updates immediately. Restart the game to update the mod's game menu labels.
+  Auto detects the language from `TMNT.DAT`. The original game is unchanged.
+- В лаунчере нажмите **RU** или **EN** вверху окна, в установщике выберите
+  **Русский** или **English**. Обе программы запоминают общий выбор.
+- Установите мод, закройте игру и включите **F2** в настройках лаунчера.
+  В игре нажмите **F2** и выберите язык внизу окна. Он изменится сразу.
+  Для обновления пунктов мода в меню игры перезапустите игру. Значение
+  `language=auto` в разделе `[ui]` определяет язык по `TMNT.DAT`.
+
+## Совместимость
+
 - Для одной графики укажите `video_only=1` в `[mod]`. В этом режиме нет сети,
   Steam, меню мода, изменений управления и автосохранений мода. Параметры
   картинки задавайте в `[video]`. Для 4K в окне без рамки подойдут
@@ -12,7 +25,7 @@
   Если игра не запустилась, попробуйте `resolution=desktop`.
 - Если мод не нашёл необходимые функции в `TMNT.EXE`, он сам включает этот режим.
   В `tmntnet.log` появится `compatibility: unsupported gameplay layout`.
-  Для игры по сети нужны одинаковые `TMNT.EXE` и протокол 13 (0.16.0 или 0.17.0).
+  Для игры по сети нужны одинаковые `TMNT.EXE` и протокол 13 (0.16.0–0.18.0).
   Европейское издание пока не проверено.
 
 ## Возможности

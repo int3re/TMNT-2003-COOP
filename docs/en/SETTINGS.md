@@ -169,9 +169,9 @@ Mouse buttons are easier to assign in the game (see ["Controls"](CONTROLS.md#mou
 | Key | Values | What it does |
 |---|---|---|
 | `nametags` | **`1`**, `0` | players' names above the turtles in a network game |
-| `language` | **`auto`**, `en`, `ru` | language of the mod's additions to the game menus. `auto` uses Russian for recognised Russian data in `TMNT.DAT` and English otherwise |
+| `language` | **`auto`**, `en`, `ru` | F2 language (immediate) and the language of the mod's game menu entries (on restart). `auto` uses Russian for recognised Russian data in `TMNT.DAT` and English otherwise |
 | `menu_label` | text | main menu label. Defaults to NETWORK or СЕТЕВАЯ ИГРА |
-| `debug_window` | **`0`**, `1` | F2 opens the mod's service window on top of the game |
+| `debug_window` | **`0`**, `1` | enable F2 in [launcher settings](LAUNCHER.md#settings) with the game closed. Press F2 in the game to choose a language |
 
 ### `[log]` — log
 

@@ -10,7 +10,7 @@ code block that starts with "tmntnet-release 1".
 
     version, date                 from src/common/version.h and today
     protocol                      kVersion of src/common/protocol.h
-    protocol_since, title, note   dist/release.txt, written by hand for each release (the launcher
+    protocol_since, title, note (also _en)   dist/release.txt, written by hand for each release (the launcher
                                   carries that file too; its version and protocol are checked here)
     setup*, launcher*             the files' names, sizes and SHA-256 out of build/<Config>/
 
@@ -48,15 +48,15 @@ def main():
     version = re.search(r'TMNTNET_VERSION\s+"([0-9.]+)"', read("src", "common", "version.h")).group(1)
     protocol = re.search(r"kVersion\s*=\s*(\d+)", read("src", "common", "protocol.h")).group(1)
     lines = ["tmntnet-release 1", f"version={version}", f"protocol={protocol}"]
-    by_hand = {"protocol_since": None, "title": None, "note": []}
+    by_hand = {"protocol_since": None, "title": None, "note": [], "title_en": None, "note_en": []}
     for line in read("dist", "release.txt").splitlines():
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, value = line.split("=", 1)
         key, value = key.strip(), value.strip()
-        if key == "note":
-            by_hand["note"].append(value)
+        if key in ("note", "note_en"):
+            by_hand[key].append(value)
         elif key in by_hand:
             by_hand[key] = value
         elif key == "version" and value != version:
@@ -65,6 +65,8 @@ def main():
             sys.exit(f"dist/release.txt says protocol {value}, protocol.h says {protocol}")
     if not by_hand["title"] or not by_hand["note"]:
         sys.exit("dist/release.txt: a title and at least one note are needed")
+    if not by_hand["title_en"] or len(by_hand["note_en"]) != len(by_hand["note"]):
+        sys.exit("dist/release.txt: provide title_en and a note_en for every note")
     if len(by_hand["note"]) > 4:
         sys.exit("dist/release.txt: the launcher's sheet has room for four notes")
     if by_hand["protocol_since"]:
@@ -76,6 +78,8 @@ def main():
     lines += ["launcher=tmntnet-launcher.exe", f"launcher_size={size}", f"launcher_sha256={sha}"]
     lines.append("title=" + by_hand["title"])
     lines += ["note=" + n for n in by_hand["note"]]
+    lines.append("title_en=" + by_hand["title_en"])
+    lines += ["note_en=" + n for n in by_hand["note_en"]]
 
     notes = open(args.notes, encoding="utf-8-sig").read().rstrip()
     if "tmntnet-release " in notes:

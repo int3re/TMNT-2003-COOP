@@ -2,7 +2,7 @@
 
 [← Home](../../README.en.md) · [Русский](../TOUR.md)
 
-All screenshots were taken in the game itself with the mod installed. In the menu screenshots an
+The screenshots show the launcher and the game with the mod installed. In the menu screenshots an
 **orange frame** outlines what the mod added; everything else on these pages is native, from the
 game. The pages of the «Сетевая игра» (Network game) section are added by the mod entirely.
 
@@ -33,29 +33,31 @@ game. The pages of the «Сетевая игра» (Network game) section are ad
 
 ## Launcher
 
+Choose **RU** or **EN** at the top. The **F2** switch is under **Appearance** in the settings screenshot below. [How to switch languages](LAUNCHER.md#settings)
+
 A separate window the player starts from (since version 0.14.0). It is the only part of the mod
 that lives outside the game, which is why it has a look of its own: night rooftops, ink and
 halftone, four headband colours. It has neither the game's logo nor its characters.
 
 | First start: the mod is installed with one button | A new version is out |
 |---|---|
-| ![Launcher: the mod is not installed](../images/launcher-install.png) | ![Launcher: an update is available](../images/launcher.png) |
+| ![Launcher: the mod is not installed](../images/en/launcher-install.png) | ![Launcher: an update is available](../images/en/launcher.png) |
 
 | Downloading an update | The mod is in place: play |
 |---|---|
-| ![Launcher: a download in progress](../images/launcher-download.png) | ![Launcher: the latest version, the "Play" button](../images/launcher-ready.png) |
+| ![Launcher: a download in progress](../images/en/launcher-download.png) | ![Launcher: the latest version, the "Play" button](../images/en/launcher-ready.png) |
 
 | Settings | The headband colour is the accent colour |
 |---|---|
-| ![The launcher's settings](../images/launcher-settings.png) | ![The launcher in four colours](../images/launcher-accents.png) |
+| ![The launcher's settings](../images/en/launcher-settings.png) | ![The launcher in four colours](../images/en/launcher-accents.png) |
 
 | The game's graphics — in the launcher's settings | And the sound |
 |---|---|
-| ![The "Graphics" tab](../images/launcher-graphics.png) | ![The "Sound" tab](../images/launcher-sound.png) |
+| ![The "Graphics" tab](../images/en/launcher-graphics.png) | ![The "Sound" tab](../images/en/launcher-sound.png) |
 
 | Keys and mouse buttons — in the same place | The launcher takes its own new version by itself |
 |---|---|
-| ![The "Controls" tab](../images/launcher-controls.png) | ![The launcher downloads its own new version](../images/launcher-selfupdate.png) |
+| ![The "Controls" tab](../images/en/launcher-controls.png) | ![The launcher downloads its own new version](../images/en/launcher-selfupdate.png) |
 
 - **УСТАНОВЛЕНО** (Installed) and **НА GITHUB** (On GitHub) — the mod's version in the game folder
   and the latest released one; below them it says whether you can play with those who have not
