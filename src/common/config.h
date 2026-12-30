@@ -101,7 +101,7 @@ struct Config {
   bool intro_skip = false;   // press Start through the intro to the main menu
 
   // [ui]
-  std::string language = "auto";  // in-game labels: auto (TMNT.DAT), ru, en
+  std::string language = "auto";  // fallback without a launcher preference: auto (TMNT.DAT), ru, en
   std::string menu_label;  // empty selects the localised network label
   bool debug_window = false;  // F2 opens tmntnet's ImGui window (the pages are in the game's look)
   bool nametags = true;       // a game together: each player's name over their turtle

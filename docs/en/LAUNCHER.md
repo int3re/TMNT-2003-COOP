@@ -223,17 +223,21 @@ does not answer). The same proxy cures it.
 
 ## Settings
 
-Choose **RU** or **EN** at the top of the launcher. In setup, use **English**
-or **Русский**. Both apps save one preference in `%APPDATA%\tmntnet\launcher.ini`.
-They default to Russian when Windows uses a Russian interface and to English otherwise.
+Click **RU** or **EN** at the top of the launcher. The launcher changes immediately.
+Setup uses the same language the next time it opens. The **English** or **Русский**
+button in setup changes the same preference. On first launch the launcher saves
+Russian if Windows uses a Russian interface and English otherwise.
 
-To enable the in-game panel, install the mod, close the game and turn on **F2**
-under **Settings → Launcher → Appearance**. In the game, press **F2** and
-select **Auto**, **English** or **Русский** at the bottom of the panel.
-The panel updates immediately. Restart the game to change the mod's entries
-in the game menus. **Auto** detects the language from `TMNT.DAT`.
-This setting is separate from the launcher and does not translate the base game.
-F2 is unavailable in graphics-only mode.
+**F2 and the mod menus** apply the choice at game startup, including when you
+open `TMNT.EXE` directly. Restart the game if it is open. The language switch
+works even with F2 disabled. To use the panel, close the game and turn on
+**Settings → Launcher → Appearance → F2**. F2 is unavailable in graphics-only mode.
+
+All copies of the mod under your Windows account read `[launcher] language` from
+`%APPDATA%\tmntnet\launcher.ini`. A choice saved in 0.18.0 carries over. If there is
+no saved preference and you launch the game directly, the mod uses `[ui] language`
+in `tmntnet.ini`. The fallback `auto` detects the language from `TMNT.DAT`. The
+language of the original game stays the same.
 
 The **ЛАУНЧЕР** (Launcher) tab holds the settings of the launcher itself; the **ГРАФИКА**
 (Graphics) and **ЗВУК** (Sound) tabs are described [above](#game-graphics-and-sound),
@@ -278,7 +282,7 @@ Only from the **github.com** site, with two requests:
 
 GitHub's programming interface (`api.github.com`) is not used: in some networks it is blocked
 although the site itself opens. About itself the launcher tells the server only its name and
-version (`tmntnet-launcher/0.18.0`); it sends nothing about the computer, the player or the
+version (`tmntnet-launcher/0.18.1`); it sends nothing about the computer, the player or the
 folders.
 
 The description of a release made together with the launcher ends with the «Данные для
@@ -291,6 +295,11 @@ which GitHub redirects to its download server. The connection is HTTPS everywher
 certificate checked by the means of Windows.
 
 ## For developers
+
+For an isolated language test, give the launcher and installer the same absolute
+`/ini` path. Set `TMNTNET_LAUNCHER_INI` to that file in the test game process
+as well. The environment variable is supported from 0.18.1. Older launchers
+require the explicit `/ini` argument to avoid writing to the user profile.
 
 | File | What is in it |
 |---|---|

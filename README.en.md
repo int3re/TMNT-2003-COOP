@@ -38,11 +38,9 @@ keys can also be set before the game starts, in the [launcher](#the-launcher).
 > memory at start-up. You need your own copy of the game.
 
 > [!NOTE]
-> Look for **NETWORK** on the English main menu. The mod reads the menu language from
-> `TMNT.DAT`. To override it, set `language=en` or `language=ru` under `[ui]` in `tmntnet.ini`.
-> Click **EN** or **RU** in the launcher or switch in setup. Both apps remember the same choice.
-> Enable **F2** in [launcher settings](docs/en/LAUNCHER.md#settings) before starting the game.
-> Press **F2** to change the panel language immediately. Restart for the mod's game menus.
+> Click **EN** or **RU** at the top of the launcher. Setup, the F2 panel and the mod's
+> in-game menus use the same language. If the game is open, restart it. Look for **NETWORK**
+> in English or **СЕТЕВАЯ ИГРА** in Russian. [Enable F2 in launcher settings](docs/en/LAUNCHER.md#settings).
 > [English documentation](docs/en/README.md)
 
 The same kind of mod for other games: [TMNT 2: Battle Nexus](https://github.com/int3re/TMNT-2-BATTLE-NEXUS-COOP),
@@ -369,7 +367,7 @@ next to the version.
 
 | Mod versions | Protocol | Play together |
 |---|---|---|
-| 0.16.0 – 0.18.0 | 13 | yes |
+| 0.16.0 – 0.18.1 | 13 | yes |
 | 0.13.8 – 0.15.1 | 12 | yes |
 | 0.13.6 – 0.13.7 | 11 | yes |
 | 0.13.5 | 10 | only with 0.13.5 |

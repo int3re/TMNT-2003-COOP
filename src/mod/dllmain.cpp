@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "common/config.h"
+#include "common/desktop_language.h"
 #include "common/log.h"
 #include "common/sha256.h"
 #include "common/version.h"
@@ -443,6 +444,10 @@ void init(const char* how) {
   }
   if (cfg.debug_profile)
     if (HANDLE w = CreateThread(nullptr, 0, profiler, nullptr, 0, nullptr)) CloseHandle(w);
+  // A saved launcher choice wins over older per-game F2 choices. With no
+  // profile the existing tmntnet.ini / TMNT.DAT fallback remains available.
+  const auto shared = desktop::saved_language(desktop::default_ini(false));
+  if (!shared.empty()) cfg.language = shared == L"en" ? "en" : "ru";
   game_text::configure(cfg.language);
   if (cfg.menu_label.empty()) cfg.menu_label = game_text::tr("СЕТЕВАЯ ИГРА", "NETWORK");
 

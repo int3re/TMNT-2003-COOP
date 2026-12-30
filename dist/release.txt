@@ -3,16 +3,16 @@
 # tools/release_notes.py puts these lines into the release's page on GitHub.
 # Written anew for every release: a title, up to four short notes (a line or two each on
 # the sheet), and the first version that has this release's network protocol.
-version=0.18.0
+version=0.18.1
 protocol=13
 protocol_since=0.16.0
-title=Выбор языка
-note=Переключайте язык кнопками RU и EN вверху окна. Установщик запоминает тот же выбор.
-note=Включите меню F2 в настройках лаунчера перед запуском игры.
-note=Язык окна F2 меняется сразу. Пункты в меню самой игры обновятся при следующем запуске.
-note=По сети можно играть с версиями 0.16.0 и 0.17.0.
-title_en=Choose your language
-note_en=Switch between RU and EN at the top of the window. The installer remembers the same choice.
-note_en=Enable the F2 panel in launcher settings before starting the game.
-note_en=The F2 panel changes language instantly. Changes to the game menus take effect on restart.
-note_en=Play online with friends using 0.16.0 or 0.17.0.
+title=Один язык для всего мода
+note=Выберите RU или EN вверху окна. Лаунчер и установщик запомнят выбор.
+note=При запуске игры этот язык получат меню мода и окно F2.
+note=Если игра уже открыта, перезапустите её. Настраивать язык в F2 больше не нужно.
+note=Протокол 13 совместим с версиями 0.16.0–0.18.0.
+title_en=One language for the mod
+note_en=Choose RU or EN at the top. The launcher and installer remember your choice.
+note_en=The mod menus and F2 panel use that language when the game starts.
+note_en=Already playing? Restart the game to apply the change. No separate F2 setting is needed.
+note_en=Protocol 13 works with versions 0.16.0 through 0.18.0.

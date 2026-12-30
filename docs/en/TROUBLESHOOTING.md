@@ -19,9 +19,8 @@ the game.**
   process often cause false positives. Add the game folder to the exclusions.
 - `winmm.dll` is taken by another mod — see the [fallback loader](INSTALL.md#if-winmmdll-is-already-taken-by-another-mod).
 
-**The network item is missing or unreadable.** Update to 0.17.0 or later and look for
-**NETWORK** on the English main menu. To override the language of the mod's menu items, set
-`language=en` or `language=ru` under `[ui]` in `tmntnet.ini` and restart. If the item is still
+**The network item is missing or unreadable.** Update both the launcher and the mod to 0.18.1 or later.
+Choose **EN** in the launcher and restart the game. Look for **NETWORK**. If the item is still
 missing, check `tmntnet.log` for `game text:`, `compatibility:` and `video only:`.
 
 ## Graphics only
@@ -172,7 +171,7 @@ Useful lines:
 
 | Line | What it means |
 |---|---|
-| `tmntnet 0.18.0 (protocol v13)` | the version of the mod and of the protocol |
+| `tmntnet 0.18.1 (protocol v13)` | the version of the mod and of the protocol |
 | `lockstep: frame …, waited … ; 598 frames in 10000 ms; for player 2 … ms` | once every 10 seconds: how many frames were played (600 is full speed) and how long each player's buttons were waited for. The player who was waited for longer — that PC or the connection to it is what slows the game down |
 | `signature … : 0 matches` | the mod did not find a place in the game's code (another `TMNT.EXE`) |
 | `Steam ready`, `Steam lobby … created` | Steam is connected, the lobby is created |

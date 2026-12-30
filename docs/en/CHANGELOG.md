@@ -8,7 +8,15 @@ details with addresses are in [re/notes.md](../../re/notes.md).
 
 > **Network compatibility.** All players must have a version with the same protocol number
 > (the mod itself refuses with a clear message if the protocols differ). Right now it is protocol 13:
-> versions 0.16.0 through 0.18.0. (Protocol 12: versions 0.13.8, 0.13.9, 0.14.0, 0.15.0 and 0.15.1.)
+> versions 0.16.0 through 0.18.1. (Protocol 12: versions 0.13.8, 0.13.9, 0.14.0, 0.15.0 and 0.15.1.)
+
+- **0.18.1** (2026-12-30). One language for the launcher, setup, F2 and the mod menus.
+  - Choose **RU** or **EN** in the [launcher](LAUNCHER.md#settings). The game reads
+    that choice at startup. The separate F2 selector is gone.
+  - Older `tmntnet.ini` settings are preserved as a fallback for direct launches
+    without a saved launcher language.
+  - Tested both languages on the US copy and checked conflicting settings, direct
+    startup and upgrades. Network protocol 13 is unchanged.
 
 - **0.18.0** (2026-12-30). English and Russian in the launcher, installer and F2 panel.
   - [#3](https://github.com/int3re/TMNT-2003-COOP/issues/3) The launcher and setup share a

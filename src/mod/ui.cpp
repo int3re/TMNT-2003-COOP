@@ -69,7 +69,7 @@ void dot(const ImVec4& color) {
 HostStatus g_st;  // this frame's, for the pages
 
 // The network worker also uses these reasons as retry states. Translate
-// them only when presenting them, so an open F2 page can change language.
+// them only when presenting them.
 const char* steam_reason(const std::string& reason) {
   if (!lang::english()) return reason.c_str();
   static constexpr lang::Label<char> reasons[] = {
@@ -233,25 +233,8 @@ int g_tab = 0;             // the page on screen
 int g_select = -1;         // bring this page up on the next frame
 int g_escape_frame = -10;  // a page used Esc itself in this frame
 
-// The native menu uses prebuilt textures. F2 can switch immediately,
-// while the native labels are rebuilt on the next launch.
-void language_selector() {
-  int choice = g_cfg.language == "en" ? 1 : g_cfg.language == "ru" ? 2 : 0;
-  const char* names[] = {lang::pick("Авто", "Auto"), "English", "Русский"};
-  ImGui::SetNextItemWidth(ImGui::GetFontSize() * 6.6f);
-  if (!ImGui::Combo("##language", &choice, names, 3)) return;
-  const char* code = choice == 1 ? "en" : choice == 2 ? "ru" : "auto";
-  if (!ini_set(module_dir(nullptr) + L"tmntnet.ini", "ui", "language", code)) {
-    toast(lang::pick("Не удалось записать tmntnet.ini", "Could not save tmntnet.ini"));
-    return;
-  }
-  g_cfg.language = code;
-  lang::select(choice == 1 || (choice == 0 && !game_text::russian_labels()));
-  LOGI("F2: language=%s", code);
-  if (lang::english() != game_text::english())
-    toast(lang::pick("Меню игры сменит язык после перезапуска", "Restart the game to update its menus"));
-}
-
+// Native menu labels are prebuilt. F2 follows the language chosen at
+// startup so both menus stay in sync throughout this game session.
 void draw_window(float W, float H) {
   const ImGuiStyle& style = ImGui::GetStyle();
   ImGui::SetNextWindowPos(ImVec2(W * 0.5f, H * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
@@ -292,9 +275,7 @@ void draw_window(float W, float H) {
     ImGui::Spacing();
     if (ImGui::Button(lang::pick("Закрыть", "Close"))) open = false;
     ImGui::SameLine();
-    ImGui::TextUnformatted(lang::pick("Язык", "Language"));
-    ImGui::SameLine();
-    language_selector();
+    ImGui::TextColored(kMuted, "%s", lang::pick("RU   ·   Смена языка в лаунчере", "EN   ·   Change language in launcher"));
     ImGui::SameLine();
     if (ImGui::GetContentRegionAvail().x > ImGui::GetFontSize() * 17)
       ImGui::TextColored(kMuted,

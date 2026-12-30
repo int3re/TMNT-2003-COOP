@@ -29,7 +29,6 @@ void host_invite(uint64_t) {}
 namespace game_text {
 bool preview_english = false;
 bool english() { return preview_english; }
-bool russian_labels() { return true; }
 }  // namespace game_text
 #include "mod/native_menu.h"
 namespace main_menu {

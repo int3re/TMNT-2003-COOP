@@ -33,7 +33,7 @@ game. The pages of the «Сетевая игра» (Network game) section are ad
 
 ## Launcher
 
-Choose **RU** or **EN** at the top. The **F2** switch is under **Appearance** in the settings screenshot below. [How to switch languages](LAUNCHER.md#settings)
+Choose **RU** or **EN** at the top for the launcher, setup, F2 and mod menus. The **F2** switch is under **Appearance** in the settings screenshot below. [How to switch languages](LAUNCHER.md#settings)
 
 A separate window the player starts from (since version 0.14.0). It is the only part of the mod
 that lives outside the game, which is why it has a look of its own: night rooftops, ink and

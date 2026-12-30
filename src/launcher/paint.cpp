@@ -146,6 +146,13 @@ void caption(Canvas& c, const View& v, std::vector<Hit>& hits) {
   c.text(lang::pick(L"ЛАУНЧЕР", L"LAUNCHER"), D2D1::RectF(52 + name.width + 10, 1, 520, 47),
          type(Face::Text, 11, 600, 0.16f), kMuted);
 
+  Type hint = type(Face::Text, 12, 500);
+  hint.align = 2;
+  const bool choosing = v.hover == kLangRu || v.hover == kLangEn || v.focus == kLangRu || v.focus == kLangEn;
+  const auto label = choosing ? lang::pick(L"Язык F2 и меню изменится при запуске игры", L"F2 and menus update on game launch")
+                              : lang::pick(L"Язык лаунчера и мода", L"Launcher and mod language");
+  c.text(label, D2D1::RectF(275, 0, kLanguagesX - 12, 46), hint, choosing ? kPaper : kMuted);
+
   // Both codes stay in the same position in either language.
   Type code = type(Face::Text, 13, 700, 0.04f);
   code.align = 1;

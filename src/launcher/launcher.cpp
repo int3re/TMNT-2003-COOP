@@ -1983,7 +1983,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
 
   if (m.set.file.empty() && shot.empty() && feed.empty() && check_dir.empty() && !fonts)
     m.set.file = desktop::default_ini();
-  desktop::load(m.set.file, language);
+  const bool selected_language = desktop::load(m.set.file, language);
   lab(std::wstring(L"language=") + desktop::code());
   std::wstring problem;
   if (!gfx::init(&problem)) {
@@ -2045,6 +2045,10 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
       return 0;
     }
   }
+  // Save the initial Windows choice as well. A user who starts the game
+  // without clicking the already highlighted button must see the same UI.
+  if (!selected_language && !desktop::write(m.set.file, L"language", desktop::code()))
+    m.error = lang::pick(L"Не удалось сохранить язык в launcher.ini", L"Could not save language to launcher.ini");
   if (!gamedir::has_game(m.set.game_dir)) {
     const std::wstring found = gamedir::find();
     if (!found.empty()) {

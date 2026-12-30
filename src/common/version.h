@@ -1,2 +1,2 @@
 #pragma once
-#define TMNTNET_VERSION "0.18.0"
+#define TMNTNET_VERSION "0.18.1"
