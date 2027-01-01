@@ -330,7 +330,8 @@ there too. Gamepads, players 3 and 4, service keys: [Controls](docs/en/CONTROLS.
 - **Teenage Mutant Ninja Turtles (2003) for PC.** Tested on the US executable with Russian
   data (SHA-256 `bc49a82c…573093e`) and the two-disc English version (`f0821895…b95570d`).
   All players need the same `TMNT.EXE`. If the mod cannot identify the functions it needs
-  for co-op, it switches to [graphics only](docs/en/TROUBLESHOOTING.md#graphics-only).
+  for co-op, it opens [local settings](docs/en/TROUBLESHOOTING.md#local-mode) with **F2**.
+  Intro skip has its own check. EU compatibility is still unverified.
 - **For play over the internet: Steam** for every player. The game need not be on Steam and
   nothing has to be bought: the mod uses Steam's network through Valve's free test application
   (Spacewar, AppID 480).
@@ -367,7 +368,7 @@ next to the version.
 
 | Mod versions | Protocol | Play together |
 |---|---|---|
-| 0.16.0 – 0.18.1 | 13 | yes |
+| 0.16.0 – 0.19.0 | 13 | yes |
 | 0.13.8 – 0.15.1 | 12 | yes |
 | 0.13.6 – 0.13.7 | 11 | yes |
 | 0.13.5 | 10 | only with 0.13.5 |

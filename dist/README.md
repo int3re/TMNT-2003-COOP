@@ -1,28 +1,42 @@
 # tmntnet: сетевой кооп, широкий экран и настройки для TMNT (2003, PC)
 
-## Language / Язык · 0.18.1
+## Language / Язык · 0.19.0
 
 - Choose **EN** or **RU** at the top of the launcher. Setup, the F2 panel and the
   mod's game menus share this choice. Restart the game if it is already open.
   This works when starting `TMNT.EXE` directly. The original game is unchanged.
 - Choose **English** or **Русский** in setup to set the same preference.
-  To use F2, enable it in **Settings → Launcher → Appearance** with the game closed.
+  In standard mode, enable F2 in **Settings → Launcher → Appearance** with the game closed.
 - Нажмите **RU** или **EN** вверху лаунчера. Установщик, F2 и меню мода используют
   этот же язык. Если игра уже открыта, перезапустите её. Выбор действует и при
   запуске через `TMNT.EXE`. Язык самой игры сохраняется.
 - В установщике кнопка **English** или **Русский** меняет ту же настройку.
-  Чтобы открыть F2 в игре, заранее включите его в **Настройки → Лаунчер → Вид**.
+  В обычном режиме включите F2 до запуска игры в **Настройки → Лаунчер → Вид**.
 
-## Совместимость
+## F2 and compatibility / Режимы работы
+
+- If the co-op checks fail, the mod switches to local mode. Press **F2** for
+  **Display** and **Startup**. Intro skip works only when the main menu and
+  keyboard input are detected. Local mode leaves the original game menus and
+  saves alone. No networking, Steam, mouse bindings or movie volume controls.
+- The launcher shows the last detected mode for this executable in the footer.
+  Choose `local_only=1` in `[mod]` to try local mode on any supported build.
+  Explicit `video_only=1` takes priority and disables F2 and intro skip.
+- Если проверка функций для кооператива не прошла, мод включает локальный режим.
+  Нажмите **F2** и выберите **Экран** или **Запуск**. Пропуск заставки доступен,
+  если мод распознал главное меню и подключился к вводу. В локальном режиме нет
+  сети, Steam, автосохранений мода, назначений мыши и настройки громкости роликов.
+  Меню самой игры остаётся прежним. Для ручного включения укажите `local_only=1`
+  в `[mod]`. Текущий режим показан внизу лаунчера после первого запуска игры.
 
 - Для одной графики укажите `video_only=1` в `[mod]`. В этом режиме нет сети,
   Steam, меню мода, изменений управления и автосохранений мода. Параметры
   картинки задавайте в `[video]`. Для 4K в окне без рамки подойдут
   `resolution=3840x2160`, `display=borderless` и `anisotropy=16` на отдельных строках.
   Если игра не запустилась, попробуйте `resolution=desktop`.
-- Если мод не нашёл необходимые функции в `TMNT.EXE`, он сам включает этот режим.
-  В `tmntnet.log` появится `compatibility: unsupported gameplay layout`.
-  Для игры по сети нужны одинаковые `TMNT.EXE` и протокол 13 (0.16.0–0.18.1).
+- В журнале `tmntnet.log` ищите `compatibility: mode=`. Возможные значения —
+  `full`, `local` и `video`. При `video_only=1` окно F2 и пропуск заставки отключены.
+  Для игры по сети нужны одинаковые `TMNT.EXE` и протокол 13 (0.16.0–0.19.0).
   Европейское издание пока не проверено.
 
 ## Возможности

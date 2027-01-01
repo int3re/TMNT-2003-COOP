@@ -37,6 +37,7 @@ constexpr uint32_t kStatsEveryMs = 10000;
 
 GetDeviceState_t oGetDeviceState = nullptr;
 int g_autostart = 0;      // [debug] autostart
+bool g_local_only = false;
 bool g_intro_skip = false;  // [audio] intro=skip
 
 struct Stats {
@@ -218,6 +219,24 @@ HRESULT __stdcall hkGetDeviceState(IDirectInputDevice8A* self, DWORD cb, LPVOID 
     std::memset(data, 0, cb);
     hr = DI_OK;
   }
+  // In local mode the keyboard serves only the F2 panel and the intro.
+  // Never run the player mappings, virtual mouse buttons or network code.
+  if (g_local_only) {
+    if (SUCCEEDED(hr) && data) {
+      if (overlay::blocks_game_input()) {
+        blank_state(cb, data);
+      } else if (cb == kKeyboardStateSize && g_intro_skip) {
+        static const uint32_t first = net::now_ms();
+        if (!audio::in_intro() || net::now_ms() - first > 35000) {
+          LOGI("local: intro skip stopped (%s)", main_menu::reached() ? "main menu" : "timeout");
+          g_intro_skip = false;
+        } else {
+          press_through(static_cast<BYTE*>(data));
+        }
+      }
+    }
+    return hr;
+  }
   if (SUCCEEDED(hr) && data) {
     // [debug] press_XX: as if the key were down on the real keyboard.
     if (int k = g_debug_key.load(); cb == kKeyboardStateSize && k > 0 && k < 256 &&
@@ -258,10 +277,13 @@ HRESULT __stdcall hkGetDeviceState(IDirectInputDevice8A* self, DWORD cb, LPVOID 
 }  // namespace
 
 bool install_dinput_hooks(const Config& cfg) {
-  g_autostart = cfg.debug_autostart;
-  g_intro_skip = cfg.intro_skip;
-  g_p2_lock = cfg.p2_lock;
-  set_mouse_binds(cfg.mouse_on, cfg.mouse_player, cfg.mouse_slot);
+  g_local_only = cfg.local_only;
+  g_intro_skip = cfg.intro_skip && main_menu::can_detect();
+  if (!g_local_only) {
+    g_autostart = cfg.debug_autostart;
+    g_p2_lock = cfg.p2_lock;
+    set_mouse_binds(cfg.mouse_on, cfg.mouse_player, cfg.mouse_slot);
+  }
   // Load the real DLL by full path: a dinput8.dll shim may sit next to tmnt.exe.
   wchar_t sys[MAX_PATH];
   GetSystemDirectoryW(sys, MAX_PATH);

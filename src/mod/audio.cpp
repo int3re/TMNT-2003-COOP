@@ -193,7 +193,7 @@ void install(const Config& cfg) {
     return;
   }
   if (g_silent) LOGI("sound (lab): hidden run muted");
-  if (cfg.video_only) return;  // hidden video tests need only the DirectSound mute
+  if (cfg.no_gameplay()) return;  // hidden video tests need only the DirectSound mute
   if (uintptr_t a = patch::find("mwPlyCreateSofdec", kCreateSofdecSig))
     patch::hook("mwPlyCreateSofdec", a, (void*)&hkCreateSofdec, (void**)&oCreateSofdec);
   if (uintptr_t a = patch::find("sound_object_ptr", kSoundObjSig)) {
@@ -209,7 +209,8 @@ void install(const Config& cfg) {
   LOGI("sound: movies %s, %d%% of that%s%s%s",
        !cfg.movie_follow ? "at their own volume" : g_sound_obj && g_db ? "at the music's volume" :
                                                                          "at their own volume (music volume not found)",
-       cfg.movie_volume, oCreateSofdec ? "" : " (movies not recognised)", cfg.intro_skip ? ", intro skipped" : "",
+       cfg.movie_volume, oCreateSofdec ? "" : " (movies not recognised)",
+       cfg.intro_skip && cfg.intro_available ? ", intro skip enabled" : "",
        g_global_focus ? ", plays in the background" : "");
 }
 
@@ -255,9 +256,7 @@ void set_movie_volume(int percent) {
 }
 
 bool in_intro() {
-  static std::atomic<bool> over{false};
-  if (!over && main_menu::on_screen()) over = true;
-  return !over;
+  return main_menu::can_detect() && !main_menu::reached();
 }
 
 }  // namespace audio

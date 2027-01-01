@@ -104,7 +104,8 @@ The file is in UTF-8 encoding. A comment follows `;`. Default values are in bold
 
 | Key | Values | What it does |
 |---|---|---|
-| `video_only` | **`0`**, `1` | `1` enables [graphics only](TROUBLESHOOTING.md#graphics-only). An incompatible game layout also triggers this mode at `0` |
+| `video_only` | **`0`**, `1` | `1` enables [graphics only](TROUBLESHOOTING.md#graphics-only) without F2 and overrides `local_only` |
+| `local_only` | **`0`**, `1` | `1` forces [local F2 settings](TROUBLESHOOTING.md#local-mode). At `0` the mod selects this mode if co-op checks fail |
 | `players` | **`2`**, `3`, `4` | how many play the story on one PC. The choice in the РЕЖИМ СЮЖЕТА (Story mode) menu overrides this line |
 | `revive` | **`1`**, `0` | team rules: a fallen turtle is stunned and can be revived; `0` — as in the game (hearts, death) |
 | `revive_button` | **`shuriken_change`**, `dash`, `juggle`, `special`, `shuriken`, `jump`, `attack`, `strong` | the button that revives a teammate |
@@ -152,7 +153,7 @@ The file is in UTF-8 encoding. A comment follows `;`. Default values are in bold
 | `movie_follow` | **`1`**, `0` | movies sound like the music, by the game's settings; `0` — at full volume, as in the original |
 | `movie_level` | **`-1`**, `0` … `4` | the movies' own volume; `-1` — like the music |
 | `movie_volume` | **`100`** | and quieter still: % of that |
-| `intro` | **`play`**, `skip` | the intro at start-up |
+| `intro` | **`play`**, `skip` | the intro at start-up. Skip requires a working menu detector and keyboard input |
 
 ### `[mouse]` — mouse
 
@@ -171,7 +172,7 @@ Mouse buttons are easier to assign in the game (see ["Controls"](CONTROLS.md#mou
 | `nametags` | **`1`**, `0` | players' names above the turtles in a network game |
 | `language` | **`auto`**, `en`, `ru` | fallback for F2 and mod menus when `launcher.ini` has no saved language. `auto` detects the language from `TMNT.DAT`. The **RU** or **EN** choice in the launcher takes priority |
 | `menu_label` | text | main menu label. Defaults to NETWORK or СЕТЕВАЯ ИГРА |
-| `debug_window` | **`0`**, `1` | enable F2 in [launcher settings](LAUNCHER.md#settings) with the game closed. The launcher language switch works with F2 disabled too |
+| `debug_window` | **`0`**, `1` | enable F2 in [launcher settings](LAUNCHER.md#settings) with the game closed. The launcher language switch works with F2 disabled too. F2 is always available in local mode |
 
 ### `[log]` — log
 

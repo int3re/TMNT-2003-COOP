@@ -3,16 +3,16 @@
 # tools/release_notes.py puts these lines into the release's page on GitHub.
 # Written anew for every release: a title, up to four short notes (a line or two each on
 # the sheet), and the first version that has this release's network protocol.
-version=0.18.1
+version=0.19.0
 protocol=13
 protocol_since=0.16.0
-title=Один язык для всего мода
-note=Выберите RU или EN вверху окна. Лаунчер и установщик запомнят выбор.
-note=При запуске игры этот язык получат меню мода и окно F2.
-note=Если игра уже открыта, перезапустите её. Настраивать язык в F2 больше не нужно.
-note=Протокол 13 совместим с версиями 0.16.0–0.18.0.
-title_en=One language for the mod
-note_en=Choose RU or EN at the top. The launcher and installer remember your choice.
-note_en=The mod menus and F2 panel use that language when the game starts.
-note_en=Already playing? Restart the game to apply the change. No separate F2 setting is needed.
-note_en=Protocol 13 works with versions 0.16.0 through 0.18.0.
+title=Локальные настройки
+note=Если кооператив недоступен из-за версии игры, нажмите F2 для настройки экрана.
+note=Пропуск заставки проверяется отдельно. Откройте вкладку «Запуск» в F2.
+note=Лаунчер показывает режим внизу окна. Недоступные настройки отмечены серым.
+note=При video_only=1 работает только графика, как и раньше.
+title_en=Local settings
+note_en=If the game build cannot run co-op, press F2 to adjust the display.
+note_en=Intro skip is checked separately. Look under Startup in the F2 panel.
+note_en=The launcher shows the mode at the bottom. Unavailable settings are greyed out.
+note_en=Use video_only=1 for graphics only, as before.

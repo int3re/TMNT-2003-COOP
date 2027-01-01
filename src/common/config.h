@@ -38,6 +38,9 @@ struct Config {
 
   // [mod] (host side, inside tmnt.exe)
   bool video_only = false;  // skip gameplay, sound, input, menus, saves and networking
+  bool local_only = false;  // F2 + display, no multiplayer or changes to game tasks
+  bool intro_available = true;  // resolved at startup, independent of co-op
+  bool no_gameplay() const { return video_only || local_only; }
   bool p2_binds_auto = true;  // read P2 keyboard binds from game memory
   int p2_keys[tmnp::kNumSlots];  // DIK code per slot, -1 = none
   // РАСКЛАДКА: СВОЯ, the keys a player set in the game's key table, kept when

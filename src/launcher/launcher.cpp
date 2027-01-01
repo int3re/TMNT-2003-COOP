@@ -336,11 +336,16 @@ void fill_page(view::View& v, bool game) {
     for (gset::Row r : {gset::kMusic, gset::kEffects, gset::kVoices, gset::kMovies}) add(v.groups[0], r);
     v.groups[1].name = lang::pick(L"ЗВУЧАНИЕ", L"AUDIO");
     for (gset::Row r : {gset::kStereo, gset::kIntro}) add(v.groups[1], r);
-    v.groups[1].note = lang::pick(
-        L"В оригинале заставка гремит громче всей игры. С модом ролики звучат как музыка, пока им не задана "
-        L"своя громкость.",
-        L"The original intro is louder than the rest of the game. Movies follow the music volume until you set a "
-        L"separate level.");
+    if (v.limited)
+      v.groups[1].note = lang::pick(
+          L"Громкостью роликов управляет сама игра. Результаты проверки можно найти в tmntnet.log в папке игры.",
+          L"The game controls movie volume. See tmntnet.log in the game folder for compatibility details.");
+    else
+      v.groups[1].note = lang::pick(
+          L"В оригинале заставка гремит громче всей игры. С модом ролики звучат как музыка, пока им не задана "
+          L"своя громкость.",
+          L"The original intro is louder than the rest of the game. Movies follow the music volume until you set a "
+          L"separate level.");
   }
   for (const view::Group& g : v.groups)
     for (const view::Row& row : g.rows) v.can_reset = v.can_reset || row.usable;
@@ -352,6 +357,18 @@ void fill_page(view::View& v, bool game) {
     v.page_note = lang::pick(L"Игра запущена: закройте её, чтобы менять настройки отсюда.",
                              L"Close the game to change these settings.");
   else if (!gset::error().empty()) v.page_note = gset::error();
+  else if (gset::mode() == gset::RuntimeMode::Video)
+    v.page_note = lang::pick(L"Только графика. F2, пропуск заставки и громкость роликов отключены.",
+                             L"Graphics only. F2, intro skip and movie volume are disabled.");
+  else if (gset::mode() == gset::RuntimeMode::Local)
+    v.page_note = gset::usable(gset::kIntro)
+        ? lang::pick(L"Локальный режим. В игре нажмите F2. Сеть и громкость роликов недоступны.",
+                     L"Local mode. Press F2 in the game. Online co-op and movie volume are unavailable.")
+        : lang::pick(L"Локальный режим. Работает F2. Сеть, пропуск заставки и громкость роликов недоступны.",
+                     L"Local mode. F2 is available. Online co-op, intro skip and movie volume are unavailable.");
+  else if (sound && gset::has_mod() && !gset::usable(gset::kIntro))
+    v.page_note = lang::pick(L"Пропуск заставки недоступен. Проверьте строки о главном меню и вводе в tmntnet.log.",
+                             L"Intro skip unavailable. Check the main menu and input diagnostics in tmntnet.log.");
   else if (!sound && !gset::has_mod())
     v.page_note = lang::pick(L"Мод не установлен: настройки графики появятся после его установки.",
                              L"Install the mod to access graphics settings.");
@@ -418,11 +435,14 @@ void fill_controls(view::View& v, bool game) {
     v.page_bright = true;
     v.page_note =
         !m.capture_note.empty() ? m.capture_note
-        : gset::has_mod()
+        : gset::mouse_available()
             ? lang::pick(
                   L"Нажмите клавишу — или щёлкните по этой же ячейке кнопкой мыши, чтобы поставить её. Esc — отмена.",
                   L"Press a key or click this cell with the mouse button you want to bind. Esc cancels.")
             : lang::pick(L"Нажмите клавишу. Esc — отмена.", L"Press a key. Esc cancels.");
+  } else if (gset::has_mod() && !gset::mouse_available()) {
+    v.page_note = lang::pick(L"Можно менять клавиши игры. Назначение кнопок мыши в этом режиме недоступно.",
+                             L"Keyboard bindings are available. Mouse bindings are unavailable in this mode.");
   } else {
     v.page_warn = false;
     v.page_note = lang::pick(
@@ -471,6 +491,20 @@ view::View make_view() {
   v.auto_install = m.set.auto_install;
   v.auto_self = m.set.auto_self;
   v.tab = m.tab;
+  if (game && gset::has_mod()) {
+    v.local = gset::mode() == gset::RuntimeMode::Local;
+    v.limited = v.local || gset::mode() == gset::RuntimeMode::Video;
+    if (v.local)
+      v.compatibility = gset::usable(gset::kIntro)
+          ? lang::pick(L"Локальный режим · F2 · без сети", L"Local mode · F2 · offline")
+          : lang::pick(L"Локально · F2 · без сети и пропуска заставки", L"Local · F2 · no online co-op or intro skip");
+    else if (gset::mode() == gset::RuntimeMode::Video)
+      v.compatibility = lang::pick(L"Только графика · без F2 и сети", L"Graphics only · no F2 or network");
+    else if (gset::mode() == gset::RuntimeMode::Full)
+      v.compatibility = lang::pick(L"Обычный режим", L"Standard mode");
+    else
+      v.compatibility = lang::pick(L"Проверка при запуске игры", L"Checked at game startup");
+  }
   v.f2 = gset::f2_enabled();
   v.can_set_f2 = game && !m.game_busy && gset::f2_available();
   if (m.settings_open && m.tab == 3) fill_controls(v, game);
@@ -1004,7 +1038,7 @@ bool pick_folder(std::wstring& out) {
 
 void set_game_dir(const std::wstring& dir) {
   m.set.game_dir = dir;
-  if (m.settings_open) gset::load(dir);
+  gset::load(dir);
   ini_set(L"game_dir", dir);
   m.installed = update::installed_version(dir);
   m.error.clear();
@@ -1448,6 +1482,7 @@ void on_job_done(JobResult* r) {
   KillTimer(g_hwnd, kJobTimer);
   m.job = Job::None;
   m.installed = update::installed_version(m.set.game_dir);
+  gset::load(game_ok() ? m.set.game_dir : std::wstring());
   lab(std::wstring(L"job: done ") + (r->ok ? L"ok" : r->cancelled ? L"cancelled" : L"failed: " + r->error) + L"; mod now " +
       (m.installed.empty() ? L"none" : m.installed));
   if (!r->ok && !r->cancelled) {
@@ -1492,6 +1527,12 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_ERASEBKGND: return 1;
     case WM_PAINT: on_paint(); return 0;
+    case WM_ACTIVATEAPP:
+      if (wp && m.fake_game < 0 && !m.settings_open && m.job == Job::None && game_ok()) {
+        gset::load(m.set.game_dir);
+        repaint();
+      }
+      break;
     case WM_DISPLAYCHANGE: repaint(); return 0;
     case WM_DPICHANGED: {
       g_scale = HIWORD(wp) / 96.0f;
@@ -2057,6 +2098,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     }
   }
   m.installed = update::installed_version(m.set.game_dir);
+  gset::load(game_ok() ? m.set.game_dir : std::wstring());
+  lab(L"compatibility mode " + std::to_wstring((int)gset::mode()) +
+      (gset::usable(gset::kIntro) ? L", intro available" : L", intro unavailable"));
   lab(L"start: launcher " + own_version() + (has_bundle() ? L" with its installer" : L" without an installer inside") +
       L", game folder \"" + m.set.game_dir + L"\"" + (game_ok() ? L"" : L" (no game)") + L", mod " +
       (m.installed.empty() ? L"none" : m.installed) + L", base " + m.set.base);

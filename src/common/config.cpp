@@ -354,6 +354,7 @@ bool load_config(const std::wstring& path, Config& cfg) {
     }
   }
   cfg.video_only = ini.get_int("mod", "video_only", 0) != 0;
+  cfg.local_only = !cfg.video_only && ini.get_int("mod", "local_only", 0) != 0;
   cfg.p2_binds_auto = ini.get("mod", "p2_binds", "auto") != "ini";
   if (ini.has("mod", "p2_keys")) {
     auto items = split_list(ini.get("mod", "p2_keys", ""));

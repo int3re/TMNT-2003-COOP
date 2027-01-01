@@ -107,6 +107,7 @@ struct State {
   std::wstring dir, ini, save;  // the folder; the two files where the game reads them
   bool mod = false, levels = false, canned = false;
   Config cfg;
+  RuntimeMode mode = RuntimeMode::Unknown;
   int level[3] = {4, 4, 4};  // music, effects, voices
   int stereo = 1;
   int key[2][kSlots];        // the keyboard keys of players 1 and 2
@@ -206,15 +207,16 @@ bool ready(std::wstring& file, const wchar_t* name, bool& kept) {
   return true;
 }
 
-std::string read_all(const std::wstring& file) {
+std::string read_all(const std::wstring& file, DWORD prefix = 0) {
   std::string out;
   HANDLE f = CreateFileW(file.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
   if (f == INVALID_HANDLE_VALUE) return out;
   const DWORD size = GetFileSize(f, nullptr);
   DWORD got = 0;
-  if (size != INVALID_FILE_SIZE && size < (1u << 20)) {
-    out.resize(size);
-    if (!ReadFile(f, out.data(), size, &got, nullptr)) got = 0;
+  if (size != INVALID_FILE_SIZE && (prefix || size < (1u << 20))) {
+    const DWORD want = prefix ? std::min(size, prefix) : size;
+    out.resize(want);
+    if (!ReadFile(f, out.data(), want, &got, nullptr)) got = 0;
     out.resize(got);
   }
   CloseHandle(f);
@@ -336,9 +338,40 @@ void make_lists() {
   std::sort(g.fps.begin(), g.fps.end());
 }
 
+// Read just the startup diagnostics. A previous exe, mod version or
+// explicit local_only run must not disable controls on another installation.
+void read_mode() {
+  g.mode = RuntimeMode::Unknown;
+  if (!g.mod) return;
+  if (g.cfg.video_only) {
+    g.mode = RuntimeMode::Video;
+    return;
+  }
+  if (g.cfg.local_only) g.mode = RuntimeMode::Local;
+  const auto text = read_all(seen(g.dir, L"tmntnet.log"), 128 * 1024);
+  const auto at = text.find("compatibility: mode=");
+  if (at == std::string::npos) return;
+  auto version = update::installed_version(g.dir);
+  if (!version.empty() && text.find("tmntnet " + update::narrow(version) + " (protocol v") == std::string::npos) return;
+  const auto sha = update::sha256_of(gamedir::join(g.dir, L"TMNT.EXE"));
+  if (sha.empty() || text.find("tmnt.exe sha256 " + update::narrow(sha) + " ") == std::string::npos) return;
+
+  const auto line = text.substr(at, text.find_first_of("\r\n", at) - at);
+  if (line.find("mode=local ") != std::string::npos) {
+    if (!g.cfg.local_only && line.find("source=auto") == std::string::npos) return;
+    g.mode = RuntimeMode::Local;
+  } else if (!g.cfg.local_only && line.find("mode=full ") != std::string::npos) {
+    g.mode = RuntimeMode::Full;
+  } else {
+    return;
+  }
+  g.cfg.intro_available = line.find("intro=1") != std::string::npos;
+}
+
 void read_files() {
   g.cfg = Config();
   g.mod = !g.dir.empty() && gamedir::exists(g.ini) && load_config(g.ini, g.cfg);
+  read_mode();
   g.levels = false;
   g.level[0] = g.level[1] = g.level[2] = 4;
   g.stereo = 1;
@@ -384,7 +417,9 @@ void load_canned() {
   make_lists();
 }
 
-bool f2_available() { return g.mod && !g.cfg.video_only; }
+RuntimeMode mode() { return g.mode; }
+bool mouse_available() { return g.mod && g.mode != RuntimeMode::Local && g.mode != RuntimeMode::Video; }
+bool f2_available() { return g.mod && g.mode != RuntimeMode::Local && g.mode != RuntimeMode::Video; }
 bool f2_enabled() { return f2_available() && g.cfg.debug_window; }
 bool toggle_f2() {
   if (!f2_available() || !put("ui", "debug_window", g.cfg.debug_window ? "0" : "1")) return false;
@@ -400,7 +435,11 @@ std::wstring levels_file() { return g.save; }
 Kind kind(Row r) { return kInfo[r].kind; }
 const wchar_t* label(Row r) { return kInfo[r].label.get(); }
 const char* key(Row r) { return kInfo[r].key; }
-bool usable(Row r) { return kInfo[r].in_ini ? g.mod : g.levels; }
+bool usable(Row r) {
+  if (r == kMovies && (g.mode == RuntimeMode::Local || g.mode == RuntimeMode::Video)) return false;
+  if (r == kIntro && (g.mode == RuntimeMode::Video || !g.cfg.intro_available)) return false;
+  return kInfo[r].in_ini ? g.mod : g.levels;
+}
 
 bool applies(Row r) {
   if (r == kResolution || r == kSides) return g.cfg.widescreen;  // (src/mod/widescreen.cpp, install)
@@ -693,7 +732,7 @@ std::wstring key_name(int code) {
 
 std::wstring key_text(int player, int action) {
   std::wstring text = key_name(key_code(player, action));
-  if (!g.mod || !g.cfg.mouse_on) return text;
+  if (!mouse_available() || !g.cfg.mouse_on) return text;
   const wchar_t* kShort[kMouseButtons] = {lang::pick(L"ЛКМ", L"LMB"), lang::pick(L"ПКМ", L"RMB"),
                                           lang::pick(L"СКМ", L"MMB"), lang::pick(L"М4", L"M4"),
                                           lang::pick(L"М5", L"M5")};
@@ -703,7 +742,7 @@ std::wstring key_text(int player, int action) {
 }
 
 bool key_allowed(int code) {
-  if (code >= kMouseKey && code < kMouseKey + kMouseButtons) return g.mod;
+  if (code >= kMouseKey && code < kMouseKey + kMouseButtons) return mouse_available();
   return std::find(std::begin(kAllowed), std::end(kAllowed), code) != std::end(kAllowed);
 }
 

@@ -425,14 +425,16 @@ void init(const char* how) {
 
   // The integration stand-in has no game data and only exercises DirectInput.
   // Check real installations before a single gameplay hook or save restore.
-  if (!cfg.video_only && !known && GetFileAttributesW((dir + L"TMNT.DAT").c_str()) != INVALID_FILE_ATTRIBUTES &&
+  bool auto_local = false;
+  if (!cfg.no_gameplay() && !known && GetFileAttributesW((dir + L"TMNT.DAT").c_str()) != INVALID_FILE_ATTRIBUTES &&
       !lockstep::compatible_layout()) {
-    LOGW("compatibility: unsupported gameplay layout, selecting video only");
-    cfg.video_only = true;
+    LOGW("compatibility: unsupported gameplay layout, selecting local settings");
+    cfg.local_only = auto_local = true;
   }
   void* startup = !strcmp(how, "InitializeASI") ? (void*)(uintptr_t)GetCurrentThreadId() : nullptr;
   if (HANDLE w = CreateThread(nullptr, 0, watchdog, startup, 0, nullptr)) CloseHandle(w);
   if (cfg.video_only) {
+    LOGI("compatibility: mode=video intro=0");
     LOGI("video only: display and graphics, no gameplay, menus, saves, input, Steam or network");
     widescreen::install(cfg);
     display::install(cfg);
@@ -450,6 +452,28 @@ void init(const char* how) {
   if (!shared.empty()) cfg.language = shared == L"en" ? "en" : "ru";
   game_text::configure(cfg.language);
   if (cfg.menu_label.empty()) cfg.menu_label = game_text::tr("СЕТЕВАЯ ИГРА", "NETWORK");
+
+  if (cfg.local_only) {
+    // The F2 panel uses D3D9. Only intro skipping needs a game-specific
+    // signal, and it must be able to stop before the menu takes input.
+    cfg.intro_available = main_menu::observe_entry();
+    if (!install_dinput_hooks(cfg)) {
+      cfg.intro_available = false;
+      LOGW("local: DirectInput unavailable, the panel cannot block game input");
+    }
+    LOGI("compatibility: mode=local intro=%d source=%s", cfg.intro_available ? 1 : 0,
+         auto_local ? "auto" : "config");
+    LOGI("local: F2 display and startup settings, no game menu edits, saves, Steam or network");
+    ui::install(cfg);
+    settings_ui::install(cfg);
+    widescreen::install(cfg);
+    display::install(cfg);
+    quality::install(cfg);
+    ambient::install(cfg);
+    if (cfg.debug_hidden) audio::install(cfg);
+    overlay::install(cfg);
+    return;
+  }
 
   // Game-side features work on any PC that runs the game.
   lockstep::install(cfg);  // (first: WinMain's single-instance check)
@@ -473,6 +497,9 @@ void init(const char* how) {
   costume::install(cfg);
   own_camera::install(cfg);
   main_menu::install(cfg);
+  const bool input_ready = install_dinput_hooks(cfg);
+  cfg.intro_available = input_ready && main_menu::can_detect();
+  LOGI("compatibility: mode=full intro=%d", cfg.intro_available ? 1 : 0);
   option_pages::install(cfg);
   keyconf::install(cfg);
   ui::install(cfg);
@@ -494,12 +521,12 @@ void init(const char* how) {
     // session (the game on every PC), joining the host itself.
     LOGI("role=%s: this game joins the host's (the game on every PC)", cfg.role.c_str());
     p2binds::init(cfg, hash);
-    if (!install_dinput_hooks(cfg)) LOGE("DirectInput hook failed");
+    if (!input_ready) LOGE("DirectInput hook failed");
     start_net_peer(cfg, hash);
     return;
   }
   p2binds::init(cfg, hash);
-  if (!install_dinput_hooks(cfg)) {
+  if (!input_ready) {
     LOGE("DirectInput hook failed; netplay disabled");
     return;
   }

@@ -66,6 +66,7 @@ Present_t oPresent = nullptr;
 Reset_t oReset = nullptr;
 
 IDirect3DDevice9* g_device = nullptr;  // the game's device
+Config g_cfg;
 HWND g_hwnd = nullptr;
 WNDPROC g_game_wndproc = nullptr;
 bool g_imgui = false;      // ImGui context + backends initialized
@@ -82,7 +83,11 @@ uint32_t g_unblock_at = 0;  // keep blocking game input until this time
 // --- input --------------------------------------------------------------------
 
 LRESULT CALLBACK hkWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
-  if (msg == WM_DESTROY) lockstep::on_window_gone(), stop_net_host(), stop_net_peer();  // leave the Steam lobby, shut Steam down
+  if (msg == WM_DESTROY && !g_cfg.no_gameplay()) {
+    lockstep::on_window_gone();
+    stop_net_host();
+    stop_net_peer();
+  }
   if (g_imgui) {
     // ImGui always sees the mouse (the hint button in the main menu is
     // clickable); keyboard and the rest only matter while our menu is open.
@@ -135,8 +140,6 @@ void capture(IDirect3DDevice9* dev) {
   }).detach();
 }
 
-Config g_cfg;
-
 // RenderWare only offers desktop modes even for a windowed back buffer.
 // On a 1080p monitor an explicit 3840x2160 then silently becomes 640x480.
 // Append the requested render size to this D3D object's list, without ever
@@ -165,7 +168,7 @@ HRESULT STDMETHODCALLTYPE enum_modes(IDirect3D9* d3d, UINT adapter, D3DFORMAT fm
 }
 
 void add_window_size(IDirect3D9* d3d, void** vt) {
-  if (!g_cfg.video_only || !g_cfg.widescreen || !display::windowed_device() || g_cfg.res_mode != 2 ||
+  if (!g_cfg.no_gameplay() || !g_cfg.widescreen || !display::windowed_device() || g_cfg.res_mode != 2 ||
       g_cfg.res_w > 3840 || g_cfg.res_h > 2160) return;
   constexpr auto fmt = D3DFMT_X8R8G8B8;
   UINT count = d3d->GetAdapterModeCount(D3DADAPTER_DEFAULT, fmt);
@@ -190,13 +193,14 @@ void debug_shots(IDirect3DDevice9* dev) {
   if (g_cfg.debug_shots.empty()) return;
   uint32_t now = net::now_ms();
   if (!g_cfg.video_only && !menu_at && main_menu::on_screen()) menu_at = now;
-  if (!g_cfg.video_only && !csel_at && csel::on_screen()) csel_at = now;
+  if (!g_cfg.no_gameplay() && !csel_at && csel::on_screen()) csel_at = now;
   if (!start_at) start_at = now;  // the first frame
   done.resize(g_cfg.debug_shots.size());
   for (size_t i = 0; i < done.size(); ++i) {
     const auto& s = g_cfg.debug_shots[i];
     if (g_cfg.video_only && s.first != "start") continue;
     bool page = s.first.compare(0, 4, "page") == 0;
+    if (g_cfg.local_only && !page && s.first != "start" && s.first != "menu") continue;
     bool preset = s.first.compare(0, 7, "preset_") == 0 || s.first.compare(0, 6, "press_") == 0;
     bool cpress = s.first.compare(0, 7, "cpress_") == 0;  // a key press timed from the character select
     bool hurt = s.first.compare(0, 5, "hurt_") == 0 ||   // "hurt_3": player 3's life to 1, "kill_3": its turtle away
@@ -316,7 +320,7 @@ void init_imgui(IDirect3DDevice9* dev) {
   }
   ImGui_ImplDX9_Init(dev);
   g_dx9_ready = true;
-  LOGI("overlay ready on window %p (F2 network menu, F12 screenshot)", g_hwnd);
+  LOGI("overlay ready on window %p (F2 %s, F12 screenshot)", g_hwnd, g_cfg.local_only ? "local settings" : "network menu");
 }
 
 void render(IDirect3DDevice9* dev) {
@@ -333,7 +337,7 @@ void render(IDirect3DDevice9* dev) {
   if (key_pressed(VK_F12)) g_shot_requested = true;
   // F2: the ImGui window, for debugging, or the way in when the game's menus
   // could not be patched (an unknown exe).
-  if (key_pressed(VK_F2) && (g_cfg.debug_window || !main_menu::native())) ui::toggle();
+  if (key_pressed(VK_F2) && (g_cfg.local_only || g_cfg.debug_window || !main_menu::native())) ui::toggle();
 
   ImGui_ImplDX9_NewFrame();
   ImGui_ImplWin32_NewFrame();
@@ -342,7 +346,7 @@ void render(IDirect3DDevice9* dev) {
   ImGui::NewFrame();
   ImGui::GetIO().MouseDrawCursor = ui::wants_input();  // the game hides the OS cursor
   static bool menu_seen = false;  // the game has loaded its save by then
-  if (!menu_seen && main_menu::on_screen()) {
+  if (!g_cfg.local_only && !menu_seen && main_menu::on_screen()) {
     menu_seen = true;
     if (binds::pad_count_available()) {
       int pads = binds::pad_count();
@@ -355,11 +359,14 @@ void render(IDirect3DDevice9* dev) {
   ImGui::EndFrame();
   ImGui::Render();
   ImDrawData* dd = ImGui::GetDrawData();
-  bool notes = native_menu::has_notices();
-  own_camera::frame_done();
-  bool tags = nametags::prepare(dev);
-  bool stars = revive::prepare(dev);  // (after the tags: the camera's picture)
-  bool panels = four_hud::prepare(dev);
+  bool notes = false, tags = false, stars = false, panels = false;
+  if (!g_cfg.local_only) {
+    notes = native_menu::has_notices();
+    own_camera::frame_done();
+    tags = nametags::prepare(dev);
+    stars = revive::prepare(dev);  // (after the tags: the camera's picture)
+    panels = four_hud::prepare(dev);
+  }
   if (((dd && dd->TotalVtxCount > 0) || notes || tags || stars || panels) && SUCCEEDED(dev->BeginScene())) {
     if (panels) four_hud::draw(dev);
     if (stars) revive::draw(dev);
@@ -445,7 +452,7 @@ bool cover_frame(IDirect3DDevice9* dev) {
 
 HRESULT STDMETHODCALLTYPE hkPresent(IDirect3DDevice9* dev, const RECT* src, const RECT* dst,
                                     HWND wnd, const RGNDATA* dirty) {
-  if (dev == g_device && !g_cfg.video_only && cover_frame(dev)) {  // catch-up
+  if (dev == g_device && !g_cfg.no_gameplay() && cover_frame(dev)) {  // catch-up
     widescreen::end_frame();
     return D3D_OK;
   }
@@ -463,6 +470,8 @@ HRESULT STDMETHODCALLTYPE hkPresent(IDirect3DDevice9* dev, const RECT* src, cons
     }
   }
   if (!g_cfg.video_only) {
+    if (g_cfg.local_only && dev == g_device && !g_frame.fetch_add(1, std::memory_order_relaxed))
+      LOGI("local: first frame");
     render(dev);
   } else if (dev == g_device) {
     // No keyboard hook, overlay or game tasks in graphics-only mode.
@@ -556,7 +565,7 @@ HRESULT STDMETHODCALLTYPE hkCreateDevice(IDirect3D9* d3d, UINT adapter, D3DDEVTY
     patch::hook("IDirect3DDevice9::Reset", (uintptr_t)vt[kVtReset], (void*)&hkReset,
                 (void**)&oReset);
   }
-  if (!g_cfg.video_only && !oDrawPrimitive) {
+  if (!g_cfg.no_gameplay() && !oDrawPrimitive) {
     void** vt = *reinterpret_cast<void***>(*out);
     patch::hook("IDirect3DDevice9::DrawPrimitive", (uintptr_t)vt[kVtDrawPrimitive], (void*)&hkDrawPrimitive,
                 (void**)&oDrawPrimitive);

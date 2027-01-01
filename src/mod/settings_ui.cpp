@@ -93,6 +93,23 @@ void footer() {
 
 // --- Screen --------------------------------------------------------------------
 
+// Do not walk the game's adapter table on unrecognised builds.
+const std::vector<std::pair<int, int>>& desktop_modes() {
+  static const auto list = [] {
+    std::vector<std::pair<int, int>> modes;
+    DEVMODEW dm{};
+    dm.dmSize = sizeof(dm);
+    for (DWORD i = 0; EnumDisplaySettingsW(nullptr, i, &dm); ++i)
+      if (dm.dmBitsPerPel == 32 && dm.dmPelsWidth >= 640 && dm.dmPelsHeight >= 480)
+        modes.emplace_back(dm.dmPelsWidth, dm.dmPelsHeight);
+    if (g_cfg.res_mode == 2) modes.emplace_back(g_cfg.res_w, g_cfg.res_h);
+    std::sort(modes.begin(), modes.end());
+    modes.erase(std::unique(modes.begin(), modes.end()), modes.end());
+    return modes;
+  }();
+  return list;
+}
+
 void display_page() {
   static int mode = -1, window = -1, res = -1, vsync = -2, fps = -1;
   static bool wide = true, resize = true, background = false;
@@ -115,6 +132,9 @@ void display_page() {
               lang::pick("Ограничение кадров", "FPS limit")});
   const float combo = ImGui::GetFontSize() * 11.0f;
 
+  if (g_cfg.local_only)
+    note(lang::pick("Сеть отключена. Настройки мода доступны здесь по F2. Для заставки откройте «Запуск».",
+                    "Networking is off. Use F2 for mod settings and the Startup tab for the intro."));
   ui::section(lang::pick("Окно", "Window"));
   int before = mode;
   if (choice(lang::pick("Режим", "Mode"), &mode,
@@ -161,8 +181,9 @@ void display_page() {
                  "between borderless and windowed."));
 
   ui::section(lang::pick("Изображение", "Picture"));
-  std::vector<std::pair<int, int>> modes = widescreen::video_modes();
-  std::pair<int, int> now = widescreen::current_mode();
+  const auto& modes = g_cfg.local_only ? desktop_modes() : widescreen::video_modes();
+  std::pair<int, int> now = g_cfg.local_only ? std::make_pair(0, 0) : widescreen::current_mode();
+  if (res > (int)modes.size()) res = -1;
   if (res < 0) {
     res = 0;  // desktop
     if (g_cfg.res_mode == 2)
@@ -238,21 +259,50 @@ void display_page() {
     save("video", "background", background ? "run" : "pause");
     g_restart = true;  // sound buffers pick it up at the next start
   }
-  note(
-      lang::pick("Для «без рамок» и «в окне». Удобно хосту сетевой игры: можно переключиться в другое окно, а "
-                 "второй игрок продолжит играть.",
-                 "In Borderless and Windowed modes, the host can switch to another app while player 2 keeps playing."));
+  if (g_cfg.local_only)
+    note(lang::pick("Для режимов «Без рамок» и «В окне».", "For Borderless and Windowed modes."));
+  else
+    note(lang::pick("Для «без рамок» и «в окне». Удобно хосту сетевой игры: можно переключиться в другое окно, а "
+                    "второй игрок продолжит играть.",
+                    "In Borderless and Windowed modes, the host can switch to another app while player 2 keeps playing."));
   footer();
 }
 
 // --- Sound -----------------------------------------------------------------------
 
+void intro_setting() {
+  if (!g_cfg.intro_available) {
+    note(lang::pick("Пропуск заставки недоступен. Мод не смог определить главное меню или подключиться к вводу.",
+                    "Intro skip unavailable. The mod could not detect the main menu or access keyboard input."));
+    return;
+  }
+  static bool skip = g_cfg.intro_skip;
+  if (ImGui::Checkbox(lang::pick("Пропускать заставку при запуске: сразу в главное меню",
+                                 "Skip the intro and go straight to the main menu"),
+                      &skip)) {
+    save("audio", "intro", skip ? "skip" : "play");
+    g_restart = true;
+  }
+}
+
+void startup_page() {
+  ui::section(lang::pick("Заставка", "Intro"));
+  intro_setting();
+  ui::section(lang::pick("Совместимость", "Compatibility"));
+  note(lang::pick("В локальном режиме мод не меняет меню игры. Сетевая игра, автосохранения мода, "
+                  "назначения кнопок мыши и управление громкостью роликов отключены.",
+                  "Local mode leaves the game menus unchanged. Online co-op, mod autosaves, "
+                  "mouse bindings and movie volume controls are off."));
+  note(lang::pick("Версия игры и результаты проверки записаны в tmntnet.log в папке игры.",
+                  "See tmntnet.log in the game folder for the executable version and compatibility checks."));
+  footer();
+}
+
 void sound_page() {
   static int volume = -1;
-  static bool skip = false, follow = true;
+  static bool follow = true;
   if (volume < 0) {
     volume = g_cfg.movie_volume;
-    skip = g_cfg.intro_skip;
     follow = g_cfg.movie_follow;
   }
   set_column({lang::pick("Ещё тише", "Quieter")});
@@ -273,12 +323,7 @@ void sound_page() {
     audio::set_movie_volume(volume);
     save("audio", "movie_volume", std::to_string(volume));
   }
-  if (ImGui::Checkbox(lang::pick("Пропускать заставку при запуске: сразу в главное меню",
-                                 "Skip the intro and go straight to the main menu"),
-                      &skip)) {
-    save("audio", "intro", skip ? "skip" : "play");
-    g_restart = true;
-  }
+  intro_setting();
   ui::section(lang::pick("Музыка, звуки, голоса", "Music, effects and voices"));
   note(lang::pick("Их громкость — в настройках самой игры: главное меню, ПАРАМЕТРЫ.",
                   "Change these levels in the game’s Options menu."));
@@ -636,6 +681,10 @@ void install(const Config& cfg) {
   g_cfg = cfg;
   g_ini = module_dir(nullptr) + L"tmntnet.ini";
   ui::add_tab({"Экран###Display", "Display###Display"}, &display_page);
+  if (cfg.local_only) {
+    ui::add_tab({"Запуск###Startup", "Startup###Startup"}, &startup_page);
+    return;
+  }
   ui::add_tab({"Звук###Sound", "Sound###Sound"}, &sound_page);
   ui::add_tab({"Управление###Controls", "Controls###Controls"}, &controls_page);
   ui::add_tab({"Игра###Game", "Game###Game"}, &game_page);

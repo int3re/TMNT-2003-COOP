@@ -8,7 +8,21 @@ details with addresses are in [re/notes.md](../../re/notes.md).
 
 > **Network compatibility.** All players must have a version with the same protocol number
 > (the mod itself refuses with a clear message if the protocols differ). Right now it is protocol 13:
-> versions 0.16.0 through 0.18.1. (Protocol 12: versions 0.13.8, 0.13.9, 0.14.0, 0.15.0 and 0.15.1.)
+> versions 0.16.0 through 0.19.0. (Protocol 12: versions 0.13.8, 0.13.9, 0.14.0, 0.15.0 and 0.15.1.)
+
+- **0.19.0** (2027-01-01). Local F2 settings when co-op is unavailable.
+  - [#3](https://github.com/int3re/TMNT-2003-COOP/issues/3) If the game fails the co-op
+    compatibility checks, **F2** opens **Display** and **Startup**. Local mode leaves
+    the original game menus and saves alone. Forced `video_only=1` still disables F2.
+  - Intro skip is checked separately. It requires a working menu detector and keyboard
+    input. In local mode the mod stops sending keys on reaching the main menu or after
+    35 seconds, whichever comes first.
+  - The launcher shows the mode for the current executable in its footer. It explains
+    unavailable settings and ignores reports for a different executable or installed
+    version. See [local mode](TROUBLESHOOTING.md#local-mode).
+  - Tested Russian and English on the US build, including a two-instance ENet connection
+    and a 4K graphics-only run. A test executable covered automatic fallback without a
+    menu detector. EU support is still unverified. Network protocol 13 is unchanged.
 
 - **0.18.1** (2026-12-30). One language for the launcher, setup, F2 and the mod menus.
   - Choose **RU** or **EN** in the [launcher](LAUNCHER.md#settings). The game reads

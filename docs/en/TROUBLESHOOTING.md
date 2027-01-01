@@ -19,9 +19,25 @@ the game.**
   process often cause false positives. Add the game folder to the exclusions.
 - `winmm.dll` is taken by another mod — see the [fallback loader](INSTALL.md#if-winmmdll-is-already-taken-by-another-mod).
 
-**The network item is missing or unreadable.** Update both the launcher and the mod to 0.18.1 or later.
+**The network item is missing or unreadable.** Update both the launcher and the mod to 0.19.0 or later.
 Choose **EN** in the launcher and restart the game. Look for **NETWORK**. If the item is still
 missing, check `tmntnet.log` for `game text:`, `compatibility:` and `video only:`.
+
+## Local mode
+
+In the game folder, check the `compatibility:` line in a fresh `tmntnet.log`.
+
+- `mode=full` means the mod loaded in standard mode.
+- `mode=local` keeps the original game menus. Press **F2 → Display** for graphics.
+  **Startup** offers intro skip only when the mod can detect the main menu and access keyboard input
+  (`intro=1`). If `intro=0`, the intro plays normally. Online co-op, mod autosaves, mouse bindings
+  and movie volume controls are unavailable.
+- `mode=video` means graphics only, without F2.
+
+With the game closed, set both `video_only=0` and `local_only=0` in the existing `[mod]` section
+of `tmntnet.ini` for automatic detection. If the co-op checks fail, the mod selects local mode
+(`source=auto`). To try this mode on a supported build, set `local_only=1` (`source=config`).
+This does not establish EU compatibility.
 
 ## Graphics only
 
@@ -39,9 +55,8 @@ anisotropy=16
 
 On a slower GPU start with `resolution=desktop`. In this mode the mod skips Steam and
 networking and leaves input, audio and saves to the game. The mod menus and F2 are disabled.
-Set `video_only=0` to return to normal operation. If the log says
-`compatibility: unsupported gameplay layout`, this executable triggers graphics-only mode
-automatically. Available graphics features depend on the executable.
+This mode takes priority over `local_only`. Set `video_only=0` to leave it.
+Available graphics features depend on the executable.
 
 If the game still hangs, wait 30 seconds and attach the new log to a
 [bug report](#how-to-report-a-bug). Keep any `tmnt.exe sha256`, `compatibility:`,
@@ -171,7 +186,7 @@ Useful lines:
 
 | Line | What it means |
 |---|---|
-| `tmntnet 0.18.1 (protocol v13)` | the version of the mod and of the protocol |
+| `tmntnet 0.19.0 (protocol v13)` | the version of the mod and of the protocol |
 | `lockstep: frame …, waited … ; 598 frames in 10000 ms; for player 2 … ms` | once every 10 seconds: how many frames were played (600 is full speed) and how long each player's buttons were waited for. The player who was waited for longer — that PC or the connection to it is what slows the game down |
 | `signature … : 0 matches` | the mod did not find a place in the game's code (another `TMNT.EXE`) |
 | `Steam ready`, `Steam lobby … created` | Steam is connected, the lobby is created |

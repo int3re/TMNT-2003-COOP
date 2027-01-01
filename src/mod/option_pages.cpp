@@ -267,7 +267,6 @@ bool patch_page(const char* name, const Site& count, uint8_t native, uint8_t tot
 }  // namespace
 
 void install(const Config& cfg) {
-  (void)cfg;
   if (!main_menu::pad_slots()) {
     LOGW("option pages: the pad slots are not known, no rows of tmntnet in the game's options");
     return;
@@ -309,6 +308,14 @@ void install(const Config& cfg) {
   g_sound = Page{"ПАРАМЕТРЫ ЗВУКА", 2, 0xA8, 0xCC, 0xD0, 6, {0, 1, 2, 6, 3, 7, 4, 5}, mod_pages::sound_rows(), {5, -62},
                  19.0f};  // (its values stand at 19, like СТЕРЕО)
   {
+    // Keep the original cursor links and the visible rows in sync when
+    // the input hook or menu detector needed for skipping is unavailable.
+    if (!cfg.intro_available) {
+      g_sound.rows.pop_back();
+      g_sound.ys.pop_back();
+      g_sound.order = {0, 1, 2, 6, 3, 4, 5};
+    }
+    const auto count = static_cast<uint8_t>(g_sound.order.size());
     const Pos pos[8] = {{kCursorX, 112}, {kCursorX, 76}, {kCursorX, 42}, {kCursorX, -26}, {kCursorX, -93},
                         {kCursorX, -129}, {kCursorX, 7}, {kCursorX, -60}};
     std::memcpy(g_sound_pos, pos, sizeof(pos));
@@ -316,9 +323,9 @@ void install(const Config& cfg) {
     uintptr_t update = patch::find("sound_update", "53 8B 5C 24 08 55 56 8D AB BC 00 00 00");
     uintptr_t draw = patch::find("sound_draw", "56 8B 74 24 08 6A 01 FF B6 E0 00 00 00");
     if (init && update && draw &&
-        patch_page("ПАРАМЕТРЫ ЗВУКА", {"sound_menu_count", "68 07 60 00 00 57 6A 06", 7}, 6, 8,
+        patch_page("ПАРАМЕТРЫ ЗВУКА", {"sound_menu_count", "68 07 60 00 00 57 6A 06", 7}, 6, count,
                    {"sound_positions", "8B F0 C7 04 24 ?? ?? ?? ?? 56 E8 ?? ?? ?? ?? 68 ?? ?? ?? ??", 5}, g_sound_pos,
-                   8, {"sound_labels", "83 C4 24 D9 1C 24 6A 06 68 ?? ?? ?? ??", 9}, g_sound_labels, 6, 4, -95)) {
+                   count, {"sound_labels", "83 C4 24 D9 1C 24 6A 06 68 ?? ?? ?? ??", 9}, g_sound_labels, 6, 4, -95)) {
       patch::hook("sound_init", init, (void*)&hkSoundInit, (void**)&g_sound.oInit);
       patch::hook("sound_update", update, (void*)&hkSoundUpdate, (void**)&g_sound.oUpdate);
       patch::hook("sound_draw", draw, (void*)&hkSoundDraw, (void**)&g_sound.oDraw);

@@ -72,6 +72,14 @@ halftone, four headband colours. It has neither the game's logo nor its characte
 
 Details: [Launcher](LAUNCHER.md).
 
+## Local settings
+
+When co-op checks fail, press **F2 → Display** to adjust the picture or **F2 → Startup**
+to check whether intro skip is available. This screenshot shows [local mode](TROUBLESHOOTING.md#local-mode)
+on the US build with the launcher set to English.
+
+![Startup in local mode](../images/en/local-settings.png)
+
 ## Main menu
 
 The second row is the entrance to everything networked.

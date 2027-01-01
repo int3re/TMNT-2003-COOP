@@ -127,6 +127,8 @@ uint8_t* g_slots = nullptr;
 bool g_native = false;
 
 std::atomic<uint32_t> g_seen_ms{0};
+std::atomic<bool> g_reached{false};
+bool g_detect = false;
 uint32_t g_updates = 0;  // the menu task's updates so far (game thread)
 uint8_t* g_task_now = nullptr;  // the menu task seen last (game thread)
 uint8_t* g_task = nullptr;  // the live main menu (game thread only)
@@ -368,7 +370,16 @@ void start_story(uint8_t* task) {
        lockstep::frame());
 }
 
+// Local mode only needs a reliable stop signal for the intro. Never read
+// the game's objects, change its menu table or run the network callbacks.
+void __cdecl observe_update(uint8_t* task) {
+  g_seen_ms = net::now_ms();
+  if (!g_reached.exchange(true)) LOGI("local: main menu reached");
+  oUpdate(task);
+}
+
 void __cdecl hkUpdate(uint8_t* task) {
+  g_reached = true;
   uint32_t now = net::now_ms();
   if (now - g_seen_ms.load() > 1000) LOGI("main menu on screen");
   g_seen_ms = now;
@@ -567,7 +578,7 @@ void install(const Config& cfg) {
   }
   if (!g_post) LOGW("main menu: the menu's word to its screen is not where expected; НАЧАТЬ ИГРУ brings the games together only");
   if (init) patch::hook("main_menu_init", init, (void*)&hkInit, (void**)&oInit);
-  patch::hook("main_menu_update", update, (void*)&hkUpdate, (void**)&oUpdate);
+  g_detect = patch::hook("main_menu_update", update, (void*)&hkUpdate, (void**)&oUpdate);
   if (g_native) {
     if (uintptr_t draw = patch::find("draw_sprite", kDrawSpriteSig))
       patch::hook("draw_sprite", draw, (void*)&hkDrawSprite, (void**)&oDrawSprite);
@@ -611,7 +622,15 @@ void install(const Config& cfg) {
     LOGW("main menu: native item not possible on this exe, showing a button instead");
 }
 
-bool on_screen() { return oUpdate && net::now_ms() - g_seen_ms.load() < 300; }
+bool observe_entry() {
+  const uintptr_t update = patch::find("main_menu_update", kUpdateSig);
+  g_detect = update && patch::hook("menu_entry", update, (void*)&observe_update, (void**)&oUpdate);
+  return g_detect;
+}
+
+bool can_detect() { return g_detect; }
+bool reached() { return g_reached.load(); }
+bool on_screen() { return reached() && net::now_ms() - g_seen_ms.load() < 300; }
 
 uint32_t updates() { return g_updates; }
 

@@ -25,6 +25,9 @@ void load(const std::wstring& game_dir);
 // Values for a picture: no file is read or written.
 void load_canned();
 
+enum class RuntimeMode { Unknown, Full, Local, Video };
+RuntimeMode mode();
+bool mouse_available();
 bool f2_available();
 bool f2_enabled();
 bool toggle_f2();

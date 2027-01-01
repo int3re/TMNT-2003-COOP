@@ -912,7 +912,9 @@ void launcher_page(Canvas& c, const View& v, std::vector<Hit>& hits, float y) {
       x += 44 + 18;
     }
     const auto box = D2D1::RectF(in.right - 102, gy, in.right, gy + 44);
-    if (v.can_set_f2)
+    if (v.local)
+      c.text(lang::pick(L"F2 включено", L"F2 always on"), box, tiny, kGreen);
+    else if (v.can_set_f2)
       toggle(c, v, hits, kSwitchF2, box, L"F2", v.f2);
     else
       c.text(lang::pick(L"F2 недоступно", L"F2 unavailable"), box, tiny, kFaint);
@@ -960,8 +962,9 @@ void footer(Canvas& c, const View& v, std::vector<Hit>& hits) {
   float bx = kWidth - 16 - (4 * 16 + 3 * 3);
   Type right = type(Face::Text, 12);
   right.align = 2;
-  c.text(lang::pick(L"Неофициальный фанатский мод · MIT", L"Unofficial fan mod · MIT"),
-         D2D1::RectF(500, top, bx - 14, bottom), right, kMuted);
+  const std::wstring status = v.compatibility.empty()
+      ? lang::pick(L"Неофициальный фанатский мод · MIT", L"Unofficial fan mod · MIT") : v.compatibility;
+  c.text(status, D2D1::RectF(520, top, bx - 14, bottom), right, v.limited ? v.accent : kMuted);
   for (uint32_t rgb : kAccents) {
     const D2D1_MATRIX_3X2_F lean = c.push(gfx::skew_x(-24.0f, bx + 8, (top + bottom) * 0.5f));
     c.fill(rect(bx, (top + bottom) * 0.5f - 3, 16, 6), rgb);

@@ -233,6 +233,11 @@ open `TMNT.EXE` directly. Restart the game if it is open. The language switch
 works even with F2 disabled. To use the panel, close the game and turn on
 **Settings → Launcher → Appearance → F2**. F2 is unavailable in graphics-only mode.
 
+In [local mode](TROUBLESHOOTING.md#local-mode), **F2** is always enabled. The footer shows
+the mode reported in `tmntnet.log` for the current executable and installed version.
+After updating, launch the game once to refresh this information. Unavailable settings
+are greyed out. The **Sound** tab explains when intro skip is unavailable.
+
 All copies of the mod under your Windows account read `[launcher] language` from
 `%APPDATA%\tmntnet\launcher.ini`. A choice saved in 0.18.0 carries over. If there is
 no saved preference and you launch the game directly, the mod uses `[ui] language`
@@ -282,7 +287,7 @@ Only from the **github.com** site, with two requests:
 
 GitHub's programming interface (`api.github.com`) is not used: in some networks it is blocked
 although the site itself opens. About itself the launcher tells the server only its name and
-version (`tmntnet-launcher/0.18.1`); it sends nothing about the computer, the player or the
+version (`tmntnet-launcher/0.19.0`); it sends nothing about the computer, the player or the
 folders.
 
 The description of a release made together with the launcher ends with the «Данные для

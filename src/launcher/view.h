@@ -124,7 +124,8 @@ struct View {
   std::vector<std::wstring> paper_items;
 
   // The bottom line.
-  std::wstring net;
+  std::wstring net, compatibility;
+  bool limited = false, local = false;
   uint32_t net_color = 0x8BE836;
   std::wstring repo;  // github.com/owner/name
 

@@ -11,6 +11,10 @@ namespace main_menu {
 
 void install(const Config& cfg);  // InitializeASI, before the menu is built
 
+// Observe menu entry without reading the task or changing the native menu.
+bool observe_entry();
+bool can_detect();
+bool reached();
 bool on_screen();  // the main menu task ran during the last few frames
 uint32_t updates();  // how many frames the main menu task has run (game thread)
 // The menu is up and taking buttons, no page of ours over it (game thread).

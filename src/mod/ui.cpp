@@ -245,8 +245,10 @@ void draw_window(float W, float H) {
                            ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings;
   bool open = true;
   ImGui::PushFont(g_bold, 0.0f);
-  bool visible =
-      ImGui::Begin(lang::pick("Сетевая игра и настройки###tmntnet", "Network and settings###tmntnet"), &open, flags);
+  const char* title = g_cfg.local_only
+      ? lang::pick("Локальные настройки###tmntnet", "Local settings###tmntnet")
+      : lang::pick("Сетевая игра и настройки###tmntnet", "Network and settings###tmntnet");
+  bool visible = ImGui::Begin(title, &open, flags);
   ImGui::PopFont();
   if (visible) {
     // The buttons stay at the bottom; a long page scrolls above them.
@@ -488,6 +490,7 @@ void show_waiting(const HostStatus& st) {
 void install(const Config& cfg) {
   g_cfg = cfg;
   lang::select(game_text::english());
+  if (cfg.local_only) g_tabs.clear();  // no Network tab in the standalone F2 panel
 }
 
 void section(const char* title) {
@@ -578,6 +581,12 @@ void frame() {
   }
   ImGui::PushFont(nullptr, std::clamp(std::round(H / 34.0f), 16.0f, 64.0f));
 
+  if (g_cfg.local_only) {
+    if (g_open) draw_window(W, H);
+    if (g_open) draw_toasts(W);
+    ImGui::PopFont();
+    return;
+  }
   g_st = host_status();
   const HostStatus& st = g_st;
   watch_connections(st);
